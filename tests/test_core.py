@@ -104,3 +104,46 @@ def test_list_images_and_report(tmp_path):
     assert rep["n_dogs"] == 3
     assert rep["dogs_with_1_image"] == 1
     assert rep["dogs_with_3plus"] == 1
+
+
+# --- rank_with_target (source vs target app) ----------------------------------------------
+def test_rank_with_target_marks_a_near_duplicate_as_found_at_rank_one():
+    emb, labels = _clustered()
+    idx = GalleryIndex(dim=16, model_name="fake")
+    idx.add(emb, list(labels))
+    query = emb[0] + 0.01          # a photo of dog0, which has 4 other photos in the gallery
+    target = query.copy()          # an identical-looking target must beat every gallery dog
+    r = idx.rank_with_target(query, target, k=3)
+    assert r["found"] and r["target_rank"] == 1 and r["matches"][0]["is_target"]
+    assert r["candidates"] == 6 + 1 and len(r["matches"]) == 3
+    assert [m["rank"] for m in r["matches"]] == [1, 2, 3]
+
+
+def test_rank_with_target_reports_rank_when_the_target_is_not_in_the_top_k():
+    emb, labels = _clustered()
+    idx = GalleryIndex(dim=16, model_name="fake")
+    idx.add(emb, list(labels))
+    other_dog = emb[-1]            # a different dog entirely
+    r = idx.rank_with_target(emb[0], other_dog, k=1)
+    assert not r["found"] and r["target_rank"] > 1
+    assert not r["matches"][0]["is_target"] and len(r["matches"]) == 1
+
+
+def test_rank_with_target_does_not_modify_the_index():
+    emb, labels = _clustered()
+    idx = GalleryIndex(dim=16, model_name="fake")
+    idx.add(emb, list(labels))
+    before = (len(idx), idx.embeddings.copy())
+    idx.rank_with_target(emb[0], emb[1], k=5)
+    assert len(idx) == before[0] and np.array_equal(idx.embeddings, before[1])
+    assert "your target" not in idx.dog_ids
+
+
+def test_rank_with_target_returns_the_best_photo_of_each_dog():
+    emb, labels = _clustered(n_dogs=3, per_dog=2)
+    idx = GalleryIndex(dim=16, model_name="fake")
+    idx.add(emb, list(labels), [f"{lab}/{i}.jpg" for i, lab in enumerate(labels)])
+    r = idx.rank_with_target(emb[0], emb[4], k=4)
+    by_dog = {m["dog_id"]: m for m in r["matches"] if not m["is_target"]}
+    assert by_dog["dog0"]["source"] == "dog0/0.jpg"          # the photo nearest the query
+    assert all(m["source"] is None for m in r["matches"] if m["is_target"])

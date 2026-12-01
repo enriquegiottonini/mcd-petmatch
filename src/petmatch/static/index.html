@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find my dog</title>
+<style>
+  :root {
+    --bg: #fafaf7; --card: #ffffff; --text: #1d2420; --muted: #5f6b64; --line: #dfe4de;
+    --accent: #2f7d4f; --accent-soft: #e4f2e9; --bad: #b3402f; --bad-soft: #f8e6e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a17; --card: #1d2420; --text: #e9eee9; --muted: #98a59c; --line: #2c3631;
+      --accent: #5fbf84; --accent-soft: #1d3326; --bad: #e8806e; --bad-soft: #3a211c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  form, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+                padding: 16px; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot { border: 2px dashed var(--line); border-radius: 10px; padding: 10px; cursor: pointer;
+          display: flex; flex-direction: column; gap: 6px; min-height: 230px; }
+  .slot:hover, .slot:focus-within { border-color: var(--accent); }
+  .slot strong { font-size: .95rem; }
+  .slot small { color: var(--muted); }
+  .slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .slot img { width: 100%; height: 150px; object-fit: contain; border-radius: 6px;
+              background: var(--bg); display: none; }
+  .slot.has img { display: block; }
+  .pick { margin-top: auto; text-align: center; padding: 8px; border-radius: 8px;
+          background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .9rem; }
+  .slot.has .pick { background: none; font-weight: 500; }
+  .row { display: flex; gap: 12px; align-items: end; margin-top: 14px; flex-wrap: wrap; }
+  label.k { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); }
+  input[type=number] { width: 90px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+                       background: var(--bg); color: var(--text); font: inherit; }
+  button { padding: 10px 20px; border: 0; border-radius: 8px; background: var(--accent);
+           color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: progress; }
+  #result { margin-top: 20px; }
+  .banner { border-radius: 10px; padding: 14px 16px; font-weight: 600; }
+  .banner.ok { background: var(--accent-soft); color: var(--accent); }
+  .banner.no { background: var(--bad-soft); color: var(--bad); }
+  .banner span { display: block; font-weight: 400; color: var(--text); font-size: .92rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+          gap: 12px; margin-top: 14px; }
+  .match { background: var(--card); border: 2px solid var(--line); border-radius: 10px;
+           overflow: hidden; display: flex; flex-direction: column; }
+  .match.target { border-color: var(--accent); background: var(--accent-soft); }
+  .match.miss { border-style: dashed; opacity: .85; }
+  .match .ph { position: relative; aspect-ratio: 1; background: var(--bg); }
+  .match img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .match .noimg { display: grid; place-items: center; height: 100%; color: var(--muted);
+                  font-size: .8rem; }
+  .match .rank { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff;
+                 border-radius: 6px; padding: 1px 8px; font-size: .8rem; font-weight: 700; }
+  .match .meta { padding: 8px 10px 10px; font-size: .9rem; }
+  .match .meta b { display: block; }
+  .match.target .meta b { color: var(--accent); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .sub { color: var(--muted); font-size: .8rem; }
+  h2 { font-size: 1rem; margin: 22px 0 0; color: var(--muted); font-weight: 600; }
+  .note { color: var(--muted); font-size: .85rem; margin-top: 16px; }
+  .err { color: var(--bad); }
+  @media (max-width: 520px) { .photos { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find my dog</h1>
+  <p class="lead">Upload a <b>source</b> photo and a <b>target</b> photo of the same dog. The target is
+  hidden among hundreds of other dogs, and the source is used to search for it. You'll see the
+  closest matches and whether your target was found.</p>
+
+  <form id="form">
+    <div class="photos">
+      <label class="slot" id="slot-source">
+        <strong>Source photo</strong>
+        <small>The photo you search with (e.g. the "lost dog" picture).</small>
+        <img alt="Preview of the source photo">
+        <span class="pick">Choose a photo</span>
+        <input type="file" name="source" accept="image/*" required>
+      </label>
+      <label class="slot" id="slot-target">
+        <strong>Target photo</strong>
+        <small>Another photo of the same dog, which should be found.</small>
+        <img alt="Preview of the target photo">
+        <span class="pick">Choose a photo</span>
+        <input type="file" name="target" accept="image/*" required>
+      </label>
+    </div>
+    <div class="row">
+      <label class="k">Top-k
+        <input type="number" name="k" value="5" min="1" max="50">
+      </label>
+      <button type="submit" id="go">Search</button>
+    </div>
+  </form>
+
+  <div id="result" aria-live="polite"></div>
+
+  <p class="note">Photos are processed in memory and are not saved. The other dogs shown are
+  from the DogFaceNet research dataset (CC-BY 4.0), identified only by a number.</p>
+</main>
+
+<script>
+  const form = document.getElementById('form');
+  const result = document.getElementById('result');
+  const go = document.getElementById('go');
+
+  for (const slot of document.querySelectorAll('.slot')) {
+    slot.querySelector('input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      const img = slot.querySelector('img');
+      const pick = slot.querySelector('.pick');
+      if (!file) { slot.classList.remove('has'); pick.textContent = 'Choose a photo'; return; }
+      img.src = URL.createObjectURL(file);
+      slot.classList.add('has');
+      pick.textContent = `${file.name} (click to change)`;
+    });
+  }
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  function render(d) {
+    const verdict = d.found
+      ? el('div', { className: 'banner ok' }, `Target found at rank ${d.target_rank} (top-${d.k})`,
+          el('span', {}, `Similarity to your source: ${d.target_score.toFixed(2)}`))
+      : el('div', { className: 'banner no' }, `Target not found in the top-${d.k}`,
+          el('span', {}, `It ranked ${d.target_rank} of ${d.candidates} candidates ` +
+                         `(similarity ${d.target_score.toFixed(2)}). ` +
+                         (d.target_rank <= 50
+                           ? 'Try a larger top-k.'
+                           : 'The model does not think these two photos show the same dog.')));
+
+    const targetPhoto = document.querySelector('#slot-target img').src;
+    const card = (m, extraClass = '') => {
+      const photo = m.is_target ? targetPhoto : m.image_url;
+      const pct = Math.max(0, Math.min(100, Math.round(m.score * 100)));
+      const ph = el('div', { className: 'ph' },
+        photo ? el('img', { src: photo, alt: m.is_target ? 'Your target photo' : `Dog ${m.dog_id}`,
+                            loading: 'lazy' })
+              : el('div', { className: 'noimg' }, 'no photo'),
+        el('span', { className: 'rank' }, `#${m.rank}`));
+      const meta = el('div', { className: 'meta' },
+        el('b', {}, m.is_target ? '★ Your target' : `Dog #${m.dog_id}`),
+        el('span', { className: 'sub' }, `similarity ${m.score.toFixed(2)}`),
+        el('div', { className: 'bar' }, el('i', { style: `width:${pct}%` })));
+      return el('div', { className: `match ${m.is_target ? 'target' : ''} ${extraClass}` }, ph, meta);
+    };
+
+    const nodes = [verdict, el('div', { className: 'grid' }, ...d.matches.map((m) => card(m)))];
+    if (!d.found) {   // show where the target landed even though it missed the top-k
+      nodes.push(el('h2', {}, 'Where your target ranked'));
+      nodes.push(el('div', { className: 'grid' },
+        card({ is_target: true, rank: d.target_rank, score: d.target_score, dog_id: '' }, 'miss')));
+    }
+    result.replaceChildren(...nodes);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    go.disabled = true;
+    result.replaceChildren(el('p', {}, 'Searching…'));
+    try {
+      const res = await fetch('/compare', { method: 'POST', body: new FormData(form) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Request failed');
+      render(body);
+    } catch (err) {
+      result.replaceChildren(el('p', { className: 'err' }, `Something went wrong: ${err.message}`));
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 
     uvicorn petmatch.serve:build_app --factory --host 0.0.0.0 --port 8000
 
-Endpoints: /health, /search, /gallery, /feedback, /metrics (Prometheus).
+Endpoints: / (web app: upload a source and a target photo), /compare, /health, /search,
+/gallery, /feedback, /metrics (Prometheus).
 Every search is appended to <log_dir>/queries.jsonl and every outcome report to
 <log_dir>/feedback.jsonl; `python -m petmatch.drift` reads both to watch for drift.
 """
@@ -17,8 +18,11 @@ import time
 import uuid
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -47,7 +51,12 @@ def _read_image(upload: UploadFile) -> Image.Image:
         raise HTTPException(status_code=400, detail="file is not a readable image") from e
 
 
-def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = None) -> FastAPI:
+def create_app(
+    embedder: Embedder,
+    index: GalleryIndex,
+    log_dir: Path | None = None,
+    images_dir: Path | None = None,
+) -> FastAPI:
     app = FastAPI(title="petmatch", version="0.1.0")
     stats = {"searches": 0, "last_top1_score": None}
     lock = threading.Lock()
@@ -72,6 +81,21 @@ def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = N
     Gauge("petmatch_gallery_photos", "Photos in the gallery", registry=registry).set_function(
         lambda: len(index)
     )
+
+    images_root = images_dir.resolve() if images_dir and images_dir.is_dir() else None
+    if images_root:
+        app.mount("/gallery-images", StaticFiles(directory=images_root), name="gallery-images")
+
+    def with_images(matches: list[dict]) -> list[dict]:
+        """Add `image_url` (or None) to each match: a link to the photo that matched."""
+        for m in matches:
+            source, url = m.get("source"), None
+            if source and images_root:
+                path = (images_root / source).resolve()
+                if path.is_file() and images_root in path.parents:  # never leave the folder
+                    url = "/gallery-images/" + quote(source)
+            m["image_url"] = url
+        return matches
 
     def log(name: str, record: dict) -> None:
         if log_dir is None:
@@ -108,7 +132,7 @@ def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = N
             raise HTTPException(status_code=422, detail="k must be between 1 and 50")
         t0 = time.perf_counter()
         emb = embedder.embed([_read_image(file)])[0]
-        matches = index.search(emb, k)
+        matches = with_images(index.search(emb, k))
         elapsed = time.perf_counter() - t0
 
         query_id = uuid.uuid4().hex
@@ -128,6 +152,29 @@ def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = N
         )
         return {"query_id": query_id, "matches": matches, "latency_ms": round(elapsed * 1000, 1)}
 
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def home():
+        return (Path(__file__).parent / "static" / "index.html").read_text()
+
+    @app.post("/compare")
+    def compare(
+        source: Annotated[UploadFile, File()],
+        target: Annotated[UploadFile, File()],
+        k: Annotated[int, Form()] = 5,
+    ):
+        """Search with `source` after hiding `target` among the gallery; say whether it was found.
+
+        The target is added for this request only (nothing is stored, logged or remembered),
+        so this does not touch the gallery or the drift-monitoring log.
+        """
+        if not 1 <= k <= 50:
+            raise HTTPException(status_code=422, detail="k must be between 1 and 50")
+        t0 = time.perf_counter()
+        src_emb, tgt_emb = embedder.embed([_read_image(source), _read_image(target)])
+        result = index.rank_with_target(src_emb, tgt_emb, k)
+        result["matches"] = with_images(result["matches"])
+        return {**result, "k": k, "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+
     @app.post("/feedback")
     def feedback(body: Feedback):
         log("feedback.jsonl", body.model_dump())
@@ -144,7 +191,7 @@ def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = N
 
 def build_app() -> FastAPI:
     """Factory used by uvicorn: loads the model and the gallery named in the environment."""
-    from petmatch.config import load_params
+    from petmatch.config import ROOT, load_params
     from petmatch.embed import make_embedder
 
     model_cfg = load_params()["model"]
@@ -154,4 +201,5 @@ def build_app() -> FastAPI:
     gallery = Path(os.environ.get("GALLERY_PATH", "artifacts/gallery.npz"))
     # embedder.name includes the checkpoint digest, so a stale gallery is refused
     index = GalleryIndex.load(gallery, expected_model=embedder.name)
-    return create_app(embedder, index, Path(os.environ.get("LOG_DIR", "logs")))
+    images = Path(os.environ.get("GALLERY_IMAGES_DIR", ROOT / "models" / "gallery_images"))
+    return create_app(embedder, index, Path(os.environ.get("LOG_DIR", "logs")), images)

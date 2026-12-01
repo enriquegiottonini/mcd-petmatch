@@ -101,3 +101,98 @@ def test_add_to_gallery_then_find_it(client):
     )
     r = client.post("/search", files={"file": ("q.png", _png((20, 240, 20)), "image/png")})
     assert r.json()["matches"][0]["dog_id"] == "green-dog"
+
+
+# --- source / target app ------------------------------------------------------------------
+def _compare(client, source_color, target_color, k=5):
+    return client.post(
+        "/compare",
+        files={
+            "source": ("s.png", _png(source_color), "image/png"),
+            "target": ("t.png", _png(target_color), "image/png"),
+        },
+        data={"k": k},
+    )
+
+
+def test_compare_finds_a_target_that_looks_like_the_source(client):
+    r = _compare(client, (240, 20, 20), (240, 20, 20), k=2)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["found"] and body["target_rank"] == 1 and body["k"] == 2
+    assert body["matches"][0]["is_target"] and body["candidates"] == 3  # 2 gallery dogs + target
+
+
+def test_compare_reports_a_miss_and_the_rank_when_the_target_is_another_dog(client):
+    body = _compare(client, (240, 20, 20), (10, 10, 250), k=1).json()   # red source, blue target
+    assert not body["found"] and body["target_rank"] >= 2
+    assert len(body["matches"]) == 1 and not body["matches"][0]["is_target"]
+
+
+def test_compare_does_not_change_the_gallery_or_the_search_log(tmp_path):
+    emb = FakeEmbedder()
+    idx = GalleryIndex(dim=3, model_name="fake")
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (250, 10, 10))]), ["red-dog"])
+    c = TestClient(create_app(emb, idx, log_dir=tmp_path))
+    assert _compare(c, (240, 20, 20), (240, 20, 20)).status_code == 200
+    assert len(idx) == 1 and "your target" not in idx.dog_ids
+    assert not (tmp_path / "queries.jsonl").exists()   # photos and results are not logged
+
+
+def test_compare_validates_input(client):
+    assert _compare(client, (1, 2, 3), (1, 2, 3), k=0).status_code == 422
+    png = ("t.png", _png((1, 2, 3)), "image/png")
+    bad = client.post("/compare", files={"source": ("s.txt", b"nope", "text/plain"), "target": png})
+    assert bad.status_code == 400
+    missing_target = client.post("/compare", files={"source": png})
+    assert missing_target.status_code == 422
+
+
+def test_home_page_is_served_and_wired_to_compare(client):
+    r = client.get("/")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert "Source photo" in r.text and "Target photo" in r.text and "/compare" in r.text
+
+
+# --- photos of the found dogs -----------------------------------------------------------------
+@pytest.fixture()
+def photo_client(tmp_path):
+    images = tmp_path / "images"
+    (images / "red").mkdir(parents=True)
+    (images / "red" / "1.jpg").write_bytes(_png((250, 10, 10)))     # exists
+    (tmp_path / "secret.jpg").write_bytes(b"outside the photo folder")
+    emb = FakeEmbedder()
+    idx = GalleryIndex(dim=3, model_name="fake")
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (250, 10, 10))]), ["red-dog"], ["red/1.jpg"])
+    blue = emb.embed([Image.new("RGB", (4, 4), (10, 10, 250))])
+    idx.add(blue, ["blue-dog"], ["blue/9.jpg"])                      # no such file
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (10, 250, 10))]), ["sneaky"], ["../secret.jpg"])
+    return TestClient(create_app(emb, idx, images_dir=images))
+
+
+def test_matches_carry_a_link_to_the_photo_that_exists(photo_client):
+    body = _compare(photo_client, (240, 20, 20), (10, 10, 250), k=10).json()
+    by_dog = {m["dog_id"]: m for m in body["matches"]}
+    assert by_dog["red-dog"]["image_url"] == "/gallery-images/red/1.jpg"
+    assert by_dog["blue-dog"]["image_url"] is None                   # file is not there
+    assert by_dog["sneaky"]["image_url"] is None                     # points outside the folder
+    target = next(m for m in body["matches"] if m["is_target"])
+    assert target["image_url"] is None                # the page shows the uploaded photo itself
+
+
+def test_the_linked_photo_is_downloadable_and_cannot_escape_its_folder(photo_client):
+    assert photo_client.get("/gallery-images/red/1.jpg").status_code == 200
+    assert photo_client.get("/gallery-images/red/missing.jpg").status_code == 404
+    assert photo_client.get("/gallery-images/../secret.jpg").status_code == 404
+    assert photo_client.get("/gallery-images/%2e%2e/secret.jpg").status_code == 404
+
+
+def test_search_results_also_link_their_photos(photo_client):
+    r = photo_client.post("/search", files={"file": ("q.png", _png((240, 20, 20)), "image/png")})
+    assert r.json()["matches"][0]["image_url"] == "/gallery-images/red/1.jpg"
+
+
+def test_without_a_photo_folder_results_simply_have_no_links(client):
+    body = _compare(client, (240, 20, 20), (240, 20, 20), k=3).json()
+    assert all(m["image_url"] is None for m in body["matches"])
+    assert client.get("/gallery-images/anything.jpg").status_code == 404

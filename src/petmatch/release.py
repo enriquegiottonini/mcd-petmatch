@@ -22,6 +22,7 @@ from petmatch.artifacts import file_digest
 from petmatch.config import ROOT, load_params
 
 N_EXAMPLES = 6
+DATA_DIR = "data/interim/dogfacenet"  # where the gallery photos' relative paths point
 
 
 def problems(root: Path, params: dict) -> list[str]:
@@ -37,6 +38,12 @@ def problems(root: Path, params: dict) -> list[str]:
     pretrained = json.loads((root / "reports/metrics_pretrained.json").read_text())
     if gallery_model != expected:
         found.append(f"gallery was built for {gallery_model!r}, checkpoint is {expected!r}")
+    sources = np.load(gallery, allow_pickle=False)["sources"]
+    absent = [str(x) for x in sources if not (root / DATA_DIR / str(x)).is_file()]
+    if absent:
+        found.append(
+            f"{len(absent)} gallery photos are missing from {DATA_DIR} (run the extract stage)"
+        )
     if metrics["model"] != expected:
         found.append(f"metrics are for {metrics['model']!r}, checkpoint is {expected!r}")
     return found + gate.check(metrics, pretrained, params["gate"])
@@ -53,6 +60,16 @@ def copy_examples(root: Path, out: Path, n: int, seed: int) -> list[str]:
         shutil.copyfile(root / "data/interim/dogfacenet" / probes["paths"][i], out / name)
         names.append(name)
     return names
+
+
+def copy_gallery_images(root: Path, out: Path) -> int:
+    """Copy every gallery photo, keeping its relative path, so the app can show matches."""
+    sources = sorted({str(x) for x in np.load(out / "gallery.npz", allow_pickle=False)["sources"]})
+    for source in sources:
+        dest = out / "gallery_images" / source
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / DATA_DIR / source, dest)
+    return len(sources)
 
 
 def git_commit(root: Path) -> str:
@@ -74,6 +91,7 @@ def release(root: Path, params: dict) -> Path:
     for name in ("model.pt", "gallery.npz", "reference_scores.npy"):
         shutil.copyfile(root / "artifacts" / name, out / name)
     examples = copy_examples(root, out / "examples", N_EXAMPLES, params["eval"]["seed"])
+    n_images = copy_gallery_images(root, out)
 
     metrics = json.loads((root / "reports/metrics.json").read_text())
     clean = {s: c["clean"] for s, c in metrics["sets"].items()}
@@ -98,6 +116,12 @@ def release(root: Path, params: dict) -> Path:
         "clean_metrics": {
             s: {k: round(v, 4) for k, v in c.items() if k != "n_queries"}
             for s, c in clean.items()
+        },
+        "gallery_images": {
+            "count": n_images,
+            "license": "CC-BY-4.0",
+            "source": "https://zenodo.org/records/12578449",
+            "note": "DogFaceNet photos of the gallery dogs, shown in the web app's results.",
         },
         "examples": examples,
     }

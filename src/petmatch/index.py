@@ -17,6 +17,8 @@ import numpy as np
 from petmatch.config import load_params, paths
 from petmatch.metrics import l2_normalize
 
+TARGET_ID = "your target"  # label of the uploaded target photo in compare results
+
 
 class GalleryIndex:
     def __init__(self, dim: int, model_name: str):
@@ -53,6 +55,36 @@ class GalleryIndex:
             if len(best) == k:
                 break
         return [{"dog_id": d, "score": s, "source": src} for d, (s, src) in best.items()]
+
+    def rank_with_target(self, query: np.ndarray, target: np.ndarray, k: int = 5) -> dict:
+        """Rank every dog for `query` after adding `target` as one more dog (this call only;
+        the index itself is not changed). Returns the top-k, whether the target made it into
+        them, and the target's rank among all candidates."""
+        q = l2_normalize(np.atleast_2d(query).astype(np.float32))[0]
+        t = l2_normalize(np.atleast_2d(target).astype(np.float32))[0]
+        best: dict[str, tuple[float, str]] = {}
+        scores = self.embeddings @ q
+        for dog, score, source in zip(self.dog_ids, scores, self.sources, strict=True):
+            if dog not in best or score > best[dog][0]:
+                best[dog] = (float(score), source)
+        entries = [
+            {"dog_id": d, "score": s, "source": src, "is_target": False}
+            for d, (s, src) in best.items()
+        ]
+        entries.append(
+            {"dog_id": TARGET_ID, "score": float(t @ q), "source": None, "is_target": True}
+        )
+        entries.sort(key=lambda e: -e["score"])
+        for rank, entry in enumerate(entries, start=1):
+            entry["rank"] = rank
+        target = next(e for e in entries if e["is_target"])
+        return {
+            "matches": entries[:k],
+            "found": target["rank"] <= k,
+            "target_rank": target["rank"],
+            "target_score": target["score"],
+            "candidates": len(entries),
+        }
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

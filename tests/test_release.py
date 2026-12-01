@@ -35,10 +35,11 @@ def _project(tmp_path, *, gallery_model=None, metrics_model=None, recall=0.95):
     (tmp_path / "reports/metrics.json").write_text(json.dumps(m(metrics_model or model_id, recall)))
     (tmp_path / "reports/metrics_pretrained.json").write_text(json.dumps(m("base/model", 0.5)))
 
-    # a probe photo that exists on disk
-    src = tmp_path / "data/interim/dogfacenet/x"
-    src.mkdir(parents=True)
-    Image.new("RGB", (8, 8)).save(src / "p.jpg")
+    # a probe photo and the gallery photos (a/1.jpg, b/2.jpg) that exist on disk
+    for rel in ("x/p.jpg", "a/1.jpg", "b/2.jpg"):
+        path = tmp_path / "data/interim/dogfacenet" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (8, 8)).save(path)
     (tmp_path / "artifacts/probes.json").write_text(
         json.dumps({"paths": ["x/p.jpg"] * 6, "labels": ["d1"] * 6})
     )
@@ -63,6 +64,8 @@ def test_consistent_artifacts_are_releasable_and_get_provenance(tmp_path):
     assert prov["gallery"]["photos"] == 2 and prov["gallery"]["dogs"] == 2
     assert "probe photos are excluded" in prov["gallery"]["content"]
     assert (out / "model.pt").read_bytes() == b"checkpoint-bytes"
+    assert (out / "gallery_images/a/1.jpg").is_file() and (out / "gallery_images/b/2.jpg").is_file()
+    assert prov["gallery_images"]["count"] == 2 and prov["gallery_images"]["license"] == "CC-BY-4.0"
     assert all((out / "examples" / name).exists() for name in prov["examples"])
 
 
@@ -84,6 +87,14 @@ def test_failing_the_quality_gate_blocks_the_release(tmp_path):
     assert any("floor" in p for p in problems(tmp_path, PARAMS))
 
 
+def test_release_is_refused_when_gallery_photos_are_missing(tmp_path):
+    _project(tmp_path)
+    (tmp_path / "data/interim/dogfacenet/a/1.jpg").unlink()
+    assert any("gallery photos are missing" in p for p in problems(tmp_path, PARAMS))
+    with pytest.raises(SystemExit, match="release refused"):
+        release(tmp_path, PARAMS)
+
+
 def test_missing_artifacts_are_reported(tmp_path):
     (tmp_path / "artifacts").mkdir()
     assert any("missing" in p for p in problems(tmp_path, PARAMS))
@@ -99,6 +110,8 @@ def test_committed_release_is_internally_consistent():
     assert gallery_model == prov["model_id"] == expected
     assert (models / "reference_scores.npy").exists()
     assert prov["examples"] and all((models / "examples" / n).exists() for n in prov["examples"])
+    gallery = np.load(models / "gallery.npz", allow_pickle=False)
+    assert all((models / "gallery_images" / str(s)).is_file() for s in set(gallery["sources"]))
 
 
 def test_dockerfile_bakes_the_same_base_model_as_params():

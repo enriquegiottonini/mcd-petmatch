@@ -1,7 +1,7 @@
 {
   "model_id": "facebook/dinov2-small@fbfc59a3",
   "released": "2026-12-01",
-  "code_commit": "94ae1dcc324c7b620550f215a698cc9541727aeb (uncommitted changes)",
+  "code_commit": "ac3692b90255870571892478e015d4f79ebd98d2 (uncommitted changes)",
   "base_model": {
     "name": "facebook/dinov2-small",
     "license": "Apache-2.0"
@@ -45,6 +45,12 @@
       "recall@10": 0.907,
       "mAP": 0.5928
     }
+  },
+  "gallery_images": {
+    "count": 1329,
+    "license": "CC-BY-4.0",
+    "source": "https://zenodo.org/records/12578449",
+    "note": "DogFaceNet photos of the gallery dogs, shown in the web app's results."
   },
   "examples": [
     "dog_1087.jpg",
