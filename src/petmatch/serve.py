@@ -1,21 +1,43 @@
 """HTTP API. Needs the `serve` extra (and `ml` for the real embedder).
 
     uvicorn petmatch.serve:build_app --factory --host 0.0.0.0 --port 8000
+
+Endpoints: /health, /search, /gallery, /feedback, /metrics (Prometheus).
+Every search is appended to <log_dir>/queries.jsonl and every outcome report to
+<log_dir>/feedback.jsonl; `python -m petmatch.drift` reads both to watch for drift.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import os
+import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from PIL import Image, UnidentifiedImageError
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
+from pydantic import BaseModel
 
 from petmatch.embed import Embedder
 from petmatch.index import GalleryIndex
+
+
+class Feedback(BaseModel):
+    query_id: str
+    # the dog that really is the one searched for, or None if it was not among the results
+    correct_dog_id: str | None = None
 
 
 def _read_image(upload: UploadFile) -> Image.Image:
@@ -25,9 +47,46 @@ def _read_image(upload: UploadFile) -> Image.Image:
         raise HTTPException(status_code=400, detail="file is not a readable image") from e
 
 
-def create_app(embedder: Embedder, index: GalleryIndex) -> FastAPI:
+def create_app(embedder: Embedder, index: GalleryIndex, log_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="petmatch", version="0.1.0")
     stats = {"searches": 0, "last_top1_score": None}
+    lock = threading.Lock()
+
+    # One registry per app, so creating several apps (tests) never double-registers metrics.
+    registry = CollectorRegistry()
+    requests_total = Counter(
+        "petmatch_requests_total", "HTTP requests", ["endpoint", "status"], registry=registry
+    )
+    latency = Histogram(
+        "petmatch_search_latency_seconds",
+        "Time to embed and search",
+        buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5),
+        registry=registry,
+    )
+    top1_score = Histogram(
+        "petmatch_top1_score",
+        "Cosine similarity of the best match; a shift signals drift",
+        buckets=tuple(i / 10 for i in range(1, 11)),
+        registry=registry,
+    )
+    Gauge("petmatch_gallery_photos", "Photos in the gallery", registry=registry).set_function(
+        lambda: len(index)
+    )
+
+    def log(name: str, record: dict) -> None:
+        if log_dir is None:
+            return
+        with lock:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            with open(log_dir / name, "a") as f:
+                f.write(json.dumps({"ts": time.time(), **record}) + "\n")
+
+    @app.middleware("http")
+    async def count_requests(request: Request, call_next):
+        response = await call_next(request)
+        route = request.scope.get("route")
+        requests_total.labels(route.path if route else "unmatched", response.status_code).inc()
+        return response
 
     @app.get("/health")
     def health():
@@ -39,6 +98,10 @@ def create_app(embedder: Embedder, index: GalleryIndex) -> FastAPI:
             **stats,
         }
 
+    @app.get("/metrics")
+    def metrics():
+        return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
+
     @app.post("/search")
     def search(file: Annotated[UploadFile, File()], k: Annotated[int, Form()] = 5):
         if not 1 <= k <= 50:
@@ -46,9 +109,29 @@ def create_app(embedder: Embedder, index: GalleryIndex) -> FastAPI:
         t0 = time.perf_counter()
         emb = embedder.embed([_read_image(file)])[0]
         matches = index.search(emb, k)
+        elapsed = time.perf_counter() - t0
+
+        query_id = uuid.uuid4().hex
         stats["searches"] += 1
         stats["last_top1_score"] = matches[0]["score"] if matches else None
-        return {"matches": matches, "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        latency.observe(elapsed)
+        if matches:
+            top1_score.observe(max(0.0, matches[0]["score"]))
+        log(
+            "queries.jsonl",
+            {
+                "query_id": query_id,
+                "top1_score": stats["last_top1_score"],
+                "matches": [m["dog_id"] for m in matches],
+                "latency_ms": round(elapsed * 1000, 1),
+            },
+        )
+        return {"query_id": query_id, "matches": matches, "latency_ms": round(elapsed * 1000, 1)}
+
+    @app.post("/feedback")
+    def feedback(body: Feedback):
+        log("feedback.jsonl", body.model_dump())
+        return {"status": "recorded"}
 
     @app.post("/gallery")
     def add_to_gallery(file: Annotated[UploadFile, File()], dog_id: Annotated[str, Form()]):
@@ -67,4 +150,5 @@ def build_app() -> FastAPI:
     embedder = make_embedder(load_params()["model"])
     gallery = Path(os.environ.get("GALLERY_PATH", "artifacts/gallery.npz"))
     # embedder.name includes the checkpoint digest, so a stale gallery is refused
-    return create_app(embedder, GalleryIndex.load(gallery, expected_model=embedder.name))
+    index = GalleryIndex.load(gallery, expected_model=embedder.name)
+    return create_app(embedder, index, Path(os.environ.get("LOG_DIR", "logs")))

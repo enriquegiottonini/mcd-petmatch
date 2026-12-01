@@ -163,5 +163,9 @@ stages:
       - artifacts/embeddings.npz
       - data/processed/split.json
       - src/petmatch/index.py
+    params:
+      - index
     outs:
       - artifacts/gallery.npz
+      - artifacts/reference_scores.npy
+      - artifacts/probes.json

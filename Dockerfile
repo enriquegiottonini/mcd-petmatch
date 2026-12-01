@@ -2,7 +2,8 @@
 # and Docker on macOS cannot reach the Apple GPU anyway.
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1 \
+ENV PETMATCH_ROOT=/app \
+    PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/opt/hf-cache
 

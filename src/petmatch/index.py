@@ -80,19 +80,54 @@ class GalleryIndex:
         return idx
 
 
+def split_probes(
+    sources: list[str], labels: list[str], probes_per_dog: int
+) -> tuple[list[int], list[int]]:
+    """Indices of (gallery, probe) photos. Per dog the last `probes_per_dog` photos by path
+    are probes: queries a lost-dog owner could upload, which are NOT in the gallery."""
+    by_dog: dict[str, list[int]] = {}
+    for i in sorted(range(len(sources)), key=lambda i: sources[i]):
+        by_dog.setdefault(labels[i], []).append(i)
+    gallery, probes = [], []
+    for idxs in by_dog.values():
+        n_probe = min(probes_per_dog, len(idxs) - 1)  # always leave >= 1 photo in the gallery
+        gallery += idxs[: len(idxs) - n_probe]
+        probes += idxs[len(idxs) - n_probe :]
+    return sorted(gallery), sorted(probes)
+
+
+def reference_scores(embeddings: np.ndarray) -> np.ndarray:
+    """Top-1 cosine similarity of each gallery photo to its nearest *other* photo. This is
+    the healthy-system score distribution that live query scores are compared against."""
+    e = l2_normalize(embeddings.astype(np.float64))
+    sim = e @ e.T
+    np.fill_diagonal(sim, -np.inf)
+    return sim.max(axis=1).astype(np.float32)
+
+
 def build() -> None:
-    """Build the serving gallery from the test dogs' clean embeddings."""
+    """Build the serving gallery (test dogs, minus probe photos) and its monitoring reference."""
     import json
 
     params = load_params()
     p = paths(params)
     z = np.load(p["artifacts"] / "embeddings.npz", allow_pickle=False)
     split = json.loads((p["processed"] / "split.json").read_text())
-    keep = np.isin(z["labels"], split["test"])
-    idx = GalleryIndex(dim=z["embeddings"].shape[1], model_name=str(z["model_name"]))
-    idx.add(z["embeddings"][keep], list(z["labels"][keep]), list(z["paths"][keep]))
+    keep = np.flatnonzero(np.isin(z["labels"], split["test"]))
+    emb, labels, sources = z["embeddings"][keep], z["labels"][keep], z["paths"][keep]
+
+    gal, probe = split_probes(list(sources), list(labels), params["index"]["probes_per_dog"])
+    idx = GalleryIndex(dim=emb.shape[1], model_name=str(z["model_name"]))
+    idx.add(emb[gal], list(labels[gal]), list(sources[gal]))
     idx.save(p["artifacts"] / "gallery.npz")
-    print(f"gallery: {len(idx)} photos of {len(set(idx.dog_ids))} dogs")
+    np.save(p["artifacts"] / "reference_scores.npy", reference_scores(emb[gal]))
+    (p["artifacts"] / "probes.json").write_text(
+        json.dumps({"paths": list(sources[probe]), "labels": list(labels[probe])})
+    )
+    print(
+        f"gallery: {len(idx)} photos of {len(set(idx.dog_ids))} dogs; "
+        f"{len(probe)} probe photos held out"
+    )
 
 
 if __name__ == "__main__":

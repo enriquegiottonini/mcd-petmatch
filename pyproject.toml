@@ -22,6 +22,7 @@ serve = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "python-multipart>=0.0.9",
+    "prometheus-client>=0.20",
 ]
 dev = [
     "pytest>=8.0",
@@ -29,6 +30,7 @@ dev = [
     "ruff>=0.4",
     "fastapi>=0.110",
     "python-multipart>=0.0.9",
+    "prometheus-client>=0.20",
 ]
 
 [build-system]

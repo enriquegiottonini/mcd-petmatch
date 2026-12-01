@@ -21,16 +21,28 @@ services:
     depends_on:
       - mlflow
 
-  # The search API (needs artifacts/gallery.npz from the pipeline)
+  # The search API (needs artifacts/model.pt and artifacts/gallery.npz from the pipeline)
   api:
     build: .
     ports:
       - "8000:8000"
     environment:
       GALLERY_PATH: /app/artifacts/gallery.npz
+      LOG_DIR: /app/logs
     volumes:
       - ./artifacts:/app/artifacts:ro
+      - ./logs:/app/logs
       - hf-cache:/opt/hf-cache
+
+  # Scrapes the API's /metrics endpoint: http://localhost:9090
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - api
 
 volumes:
   mlflow-data:

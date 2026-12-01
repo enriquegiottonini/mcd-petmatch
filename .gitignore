@@ -20,3 +20,7 @@ kaggle.json
 
 # macOS
 .DS_Store
+
+# Runtime logs (queries, feedback)
+logs/
+reports/drift.json

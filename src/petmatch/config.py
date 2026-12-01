@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
+
+def _find_root() -> Path:
+    """Project root = where params.yaml lives. `parents[2]` only holds for an editable
+    install; in Docker the package sits in site-packages, so honour PETMATCH_ROOT or the cwd."""
+    if os.environ.get("PETMATCH_ROOT"):
+        return Path(os.environ["PETMATCH_ROOT"])
+    if (Path.cwd() / "params.yaml").exists():
+        return Path.cwd()
+    return Path(__file__).resolve().parents[2]
+
+
+ROOT = _find_root()
 
 
 def load_params(path: str | Path | None = None) -> dict:

@@ -35,6 +35,24 @@ train:
   p_perturb: 0.6          # chance a training photo gets a lighting/noise/blur perturbation
   seed: 42
 
+gate:
+  # A model is promoted to "production" only if its CLEAN-photo metrics clear these floors
+  # and do not regress against the pretrained model (reports/metrics_pretrained.json).
+  floors:
+    dogfacenet_val: {"recall@1": 0.95, mAP: 0.88}
+    petfinder: {"recall@1": 0.75, mAP: 0.55}
+  max_regression: 0.0
+
+index:
+  probes_per_dog: 1    # photos per dog kept out of the gallery, used as demo / probe queries
+
+monitor:
+  min_queries: 30              # need this many logged searches before judging drift
+  psi_warn: 0.1                # population stability index on top-1 similarity scores
+  psi_alert: 0.25
+  min_feedback: 20             # confirmed outcomes needed before trusting feedback accuracy
+  retrain_below_recall_at_1: 0.70
+
 eval:
   ks: [1, 5, 10]
   perturbations: [low_light, bright, noise, blur, rotate, jpeg]

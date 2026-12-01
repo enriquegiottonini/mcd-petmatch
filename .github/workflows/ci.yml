@@ -17,6 +17,8 @@ jobs:
         run: uv run ruff check .
       - name: Test
         run: uv run pytest -q
+      - name: Quality gate on the committed metrics
+        run: uv run python -m petmatch.gate
 
   docker:
     runs-on: ubuntu-latest

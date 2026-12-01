@@ -1,0 +1,34 @@
+{
+  "model": "facebook/dinov2-small@fbfc59a3",
+  "n_queries": 100,
+  "recall": {
+    "clean": {
+      "recall@1": 0.98,
+      "recall@5": 0.99
+    },
+    "low_light": {
+      "recall@1": 0.98,
+      "recall@5": 0.99
+    },
+    "bright": {
+      "recall@1": 0.98,
+      "recall@5": 0.99
+    },
+    "noise": {
+      "recall@1": 0.96,
+      "recall@5": 1.0
+    },
+    "blur": {
+      "recall@1": 0.95,
+      "recall@5": 0.97
+    },
+    "rotate": {
+      "recall@1": 0.97,
+      "recall@5": 0.99
+    },
+    "jpeg": {
+      "recall@1": 0.94,
+      "recall@5": 0.99
+    }
+  }
+}
