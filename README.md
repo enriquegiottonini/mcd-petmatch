@@ -2,13 +2,8 @@
 
 [![CI](https://github.com/enriquegiottonini/mcd-petmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/enriquegiottonini/mcd-petmatch/actions/workflows/ci.yml)
 
-petmatch compara la foto de un perro con cientos de fotos y te muestra los perros más parecidos.
-No busca la raza: busca **al mismo perro**.
-Con fotos de adopción que nunca vio, pone al perro correcto primero 83 de cada 100 veces.
-
-- **Autor:** [@enriquegiottonini](https://github.com/enriquegiottonini)
-- **Repositorio:** <https://github.com/enriquegiottonini/mcd-petmatch>
-- **Artículo en Medium:** pendiente.
+petmatch compara la foto de un perro con cientos de fotos y te muestra si encuentra parecidos.
+Con fotos de perros de adopción, encuentra al perro correcto en 83 de cada 100 veces.
 
 ## Contenido
 
@@ -28,13 +23,13 @@ Con fotos de adopción que nunca vio, pone al perro correcto primero 83 de cada 
 
 En México, muchos perros son de raza mezclada.
 Buscar "un perro café mediano" no sirve para encontrar a un perro perdido.
-Hay que reconocer **al individuo**: sus manchas, su cara, la forma de sus orejas.
+Hay que reconocer al individuo: sus manchas, su cara, la forma de sus orejas.
 
-Nuestra hipótesis es esta: si reunimos poco a poco fotos de perros en la calle, junto con fotos de otras
+Nuestra hipótesis es que si reunimos poco a poco fotos de perros en la calle, junto con fotos de otras
 fuentes, podemos ayudar a quien busca a un perro perdido.
 Un modelo compararía la foto del perro perdido con esas fotos y señalaría los perros más parecidos.
 
-Este proyecto construye la parte técnica de esa idea: un modelo que reconoce perros individuales y una app
+Este proyecto construye la parte técnica de esa idea, un modelo que reconoce perros individuales y una app
 para usarlo.
 Todavía no tiene fotos de perros de la calle de México.
 Por ahora usa dos conjuntos públicos de fotos de perros (sección 3.1).
@@ -86,7 +81,7 @@ Así evitamos que un anuncio con varios perros mezcle identidades.
 
 #### Cómo se dividen los perros
 
-Dividimos **por perro, no por foto**.
+Dividimos por perro
 Así ningún perro de prueba aparece al entrenar, igual que un perro perdido que el sistema nunca vio.
 
 | Conjunto | Entrenamiento | Validación (para elegir la mejor época) | Prueba |
