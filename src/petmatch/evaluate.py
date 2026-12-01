@@ -47,6 +47,9 @@ def main() -> None:
     ap.add_argument("--model", help="override model.name from params.yaml (e.g. color-hist)")
     ap.add_argument("--checkpoint", help="checkpoint path, or 'none' for the pretrained model")
     ap.add_argument("--out", default="reports/metrics.json")
+    ap.add_argument("--sets-key", default="sets", help="sets (eval.sets) | crop_sets (crop.sets)")
+    ap.add_argument("--only", nargs="+", help="evaluate just these named sets")
+    ap.add_argument("--clean-only", action="store_true", help="skip the perturbation conditions")
     args = ap.parse_args()
 
     params = load_params()
@@ -58,10 +61,12 @@ def main() -> None:
 
     embedder = make_embedder(params["model"])
     results = {"model": embedder.name, "sets": {}}
-    for set_name, (files, labels) in load_eval_sets(params).items():
+    perturbations = [] if args.clean_only else e["perturbations"]
+    eval_sets = load_eval_sets(params, names=args.only, key=args.sets_key)
+    for set_name, (files, labels) in eval_sets.items():
         print(f"[{set_name}] {len(files)} photos, {len(set(labels))} dogs")
         results["sets"][set_name] = evaluate_set(
-            embedder, files, labels, e["perturbations"], tuple(e["ks"])
+            embedder, files, labels, perturbations, tuple(e["ks"])
         )
         for cond, r in results["sets"][set_name].items():
             line = "  ".join(f"{k}={v:.3f}" for k, v in r.items() if k != "n_queries")

@@ -1,0 +1,9 @@
+{
+  "target": "head",
+  "prompt": "a dog head.",
+  "n_images": 523,
+  "detection_rate": 1.0,
+  "mean_score": 0.5752,
+  "mean_box_area_frac": 0.2472,
+  "seconds_per_image": 0.8
+}

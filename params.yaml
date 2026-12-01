@@ -62,3 +62,20 @@ eval:
   sets:
     dogfacenet_val: {max_dogs: null}
     petfinder: {max_dogs: 1000}
+
+crop:
+  model: IDEA-Research/grounding-dino-tiny   # zero-shot detector, text prompted
+  prompts: {head: "a dog head.", dog: "a dog."}   # "a dog face." boxed the whole dog
+  threshold: 0.3          # box confidence
+  text_threshold: 0.25
+  batch_size: 1           # padding a batch changes detections and costs speed, so one at a time
+  margin: 0.15            # context kept around the box (share of box size, each side)
+  # Eval sets over the same 1,000 PetFinder dogs, using their cropped copies
+  # (kept outside `eval` so adding them does not invalidate the existing evaluation stages).
+  sets:
+    petfinder_head: {base: petfinder, max_dogs: 1000, crop: head}
+    petfinder_dog: {base: petfinder, max_dogs: 1000, crop: dog}
+    # Cheap trial: the first 110 dogs (~500 photos), full images vs crops of the same photos.
+    trial_full: {base: petfinder, max_dogs: 1000, first_dogs: 110}
+    trial_head: {base: petfinder, max_dogs: 1000, first_dogs: 110, crop: head}
+    trial_dog: {base: petfinder, max_dogs: 1000, first_dogs: 110, crop: dog}

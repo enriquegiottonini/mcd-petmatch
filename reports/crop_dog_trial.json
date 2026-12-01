@@ -1,0 +1,9 @@
+{
+  "target": "dog",
+  "prompt": "a dog.",
+  "n_images": 523,
+  "detection_rate": 1.0,
+  "mean_score": 0.7151,
+  "mean_box_area_frac": 0.5025,
+  "seconds_per_image": 0.771
+}
