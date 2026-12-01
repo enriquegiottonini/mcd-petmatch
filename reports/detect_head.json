@@ -1,9 +1,9 @@
 {
   "target": "head",
   "prompt": "a dog head.",
-  "model": "m",
-  "n_photos": 8,
-  "detection_rate": 0.5,
-  "mean_score": 0.8,
-  "median_box_area_frac": 0.4
+  "model": "IDEA-Research/grounding-dino-tiny",
+  "n_photos": 21045,
+  "detection_rate": 0.9995,
+  "mean_score": 0.5667,
+  "median_box_area_frac": 0.1883
 }

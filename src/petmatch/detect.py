@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from petmatch.config import ROOT, load_params, paths
+from petmatch.config import load_params, paths
 
 CHECKPOINT_EVERY = 200
 STALL_SECONDS = 600  # a single photo taking longer than this means a hung GPU: fail fast
@@ -122,7 +122,7 @@ def merge(params: dict, target: str, parts: Path) -> dict:
     }
     out = paths(params)["boxes"] / f"petfinder_{target}.json"
     _write_json(out, dict(sorted(merged.items())))
-    report = ROOT / params["data"]["reports_dir"] / f"detect_{target}.json"
+    report = paths(params)["reports"] / f"detect_{target}.json"   # follows the configured root
     report.write_text(json.dumps(stats, indent=2))
     print(json.dumps(stats, indent=2), f"\n-> {out}")
     return stats

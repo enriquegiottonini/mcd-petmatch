@@ -145,3 +145,14 @@ def test_unknown_petfinder_mode_is_rejected():
 
 
 _ = np  # numpy is used by fixtures indirectly
+
+
+def test_committed_detection_report_is_the_real_one():
+    """Guards against a test writing its fake stats into the repo's reports/ (it happened once)."""
+    from petmatch.config import ROOT
+
+    report = ROOT / "reports" / "detect_head.json"
+    if not report.exists():
+        pytest.skip("no detection report")
+    stats = json.loads(report.read_text())
+    assert stats["n_photos"] == 21045 and stats["model"] == "IDEA-Research/grounding-dino-tiny"
