@@ -16,8 +16,24 @@ petfinder:
 
 model:
   name: facebook/dinov2-small   # or "color-hist" for the non-learned baseline
+  checkpoint: artifacts/model.pt   # fine-tuned weights from the train stage (null = pretrained)
   batch_size: 32
   device: auto         # auto | cpu | mps | cuda
+
+train:
+  unfrozen_blocks: 2      # fine-tune the last N transformer blocks (+ final layernorm)
+  emb_dim: null           # null = use the 768-d pooled feature as is
+  epochs: 6
+  batch_size: 64
+  lr_backbone: 2.0e-5
+  lr_head: 1.0e-3         # ArcFace class centres (and projection, if any)
+  weight_decay: 1.0e-4
+  arcface_scale: 30.0
+  arcface_margin: 0.3
+  warmup_frac: 0.1
+  val_frac: 0.1           # share of TRAIN dogs held out for model selection
+  p_perturb: 0.6          # chance a training photo gets a lighting/noise/blur perturbation
+  seed: 42
 
 eval:
   ks: [1, 5, 10]

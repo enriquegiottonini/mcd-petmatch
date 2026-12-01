@@ -62,9 +62,9 @@ def create_app(embedder: Embedder, index: GalleryIndex) -> FastAPI:
 def build_app() -> FastAPI:
     """Factory used by uvicorn: loads the model and the gallery named in the environment."""
     from petmatch.config import load_params
-    from petmatch.embed import HFEmbedder
+    from petmatch.embed import make_embedder
 
-    m = load_params()["model"]
-    embedder = HFEmbedder(m["name"], m["batch_size"], m["device"])
+    embedder = make_embedder(load_params()["model"])
     gallery = Path(os.environ.get("GALLERY_PATH", "artifacts/gallery.npz"))
-    return create_app(embedder, GalleryIndex.load(gallery, expected_model=m["name"]))
+    # embedder.name includes the checkpoint digest, so a stale gallery is refused
+    return create_app(embedder, GalleryIndex.load(gallery, expected_model=embedder.name))

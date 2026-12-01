@@ -84,11 +84,53 @@ stages:
       - reports/metrics_color_hist.json:
           cache: false
 
+  baseline_pretrained:
+    cmd: python -m petmatch.evaluate --checkpoint none --out reports/metrics_pretrained.json
+    deps:
+      - data/interim/dogfacenet
+      - data/interim/petfinder
+      - data/processed/split.json
+      - data/processed/petfinder_index.json
+      - src/petmatch/embed.py
+      - src/petmatch/model.py
+      - src/petmatch/evalsets.py
+      - src/petmatch/evaluate.py
+      - src/petmatch/metrics.py
+      - src/petmatch/perturb.py
+    params:
+      - model.name
+      - eval
+    metrics:
+      - reports/metrics_pretrained.json:
+          cache: false
+
+  train:
+    cmd: python -m petmatch.train
+    deps:
+      - data/interim/dogfacenet
+      - data/processed/split.json
+      - src/petmatch/train.py
+      - src/petmatch/model.py
+      - src/petmatch/perturb.py
+      - src/petmatch/splits.py
+    params:
+      - model.name
+      - model.device
+      - train
+      - split.seed
+    outs:
+      - artifacts/model.pt
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
+
   embed:
     cmd: python -m petmatch.embed
     deps:
       - data/interim/dogfacenet
+      - artifacts/model.pt
       - src/petmatch/embed.py
+      - src/petmatch/model.py
     params:
       - model
     outs:
@@ -97,6 +139,8 @@ stages:
   evaluate:
     cmd: python -m petmatch.evaluate --out reports/metrics.json
     deps:
+      - artifacts/model.pt
+      - src/petmatch/model.py
       - data/interim/dogfacenet
       - data/interim/petfinder
       - data/processed/split.json

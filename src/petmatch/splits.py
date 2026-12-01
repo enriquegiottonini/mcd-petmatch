@@ -35,6 +35,18 @@ def split_identities(
     return {"train": train, "test": test}
 
 
+def split_val(
+    train_ids: list[str], val_frac: float, seed: int
+) -> tuple[list[str], list[str]]:
+    """Carve a validation set of dogs out of the training dogs (for model selection)."""
+    ids = sorted(train_ids)
+    order = np.random.default_rng(seed).permutation(len(ids))
+    n_val = max(1, int(round(len(ids) * val_frac)))
+    val = sorted(ids[i] for i in order[:n_val])
+    train = sorted(ids[i] for i in order[n_val:])
+    return train, val
+
+
 def main() -> None:
     params = load_params()
     p = paths(params)

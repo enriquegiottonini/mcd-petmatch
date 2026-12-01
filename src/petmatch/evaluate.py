@@ -45,16 +45,19 @@ def _mlflow_key(set_name: str, cond: str, metric: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", help="override model.name from params.yaml (e.g. color-hist)")
+    ap.add_argument("--checkpoint", help="checkpoint path, or 'none' for the pretrained model")
     ap.add_argument("--out", default="reports/metrics.json")
     args = ap.parse_args()
 
     params = load_params()
     if args.model:
         params["model"]["name"] = args.model
+    if args.checkpoint:
+        params["model"]["checkpoint"] = None if args.checkpoint == "none" else args.checkpoint
     e = params["eval"]
 
     embedder = make_embedder(params["model"])
-    results = {"model": params["model"]["name"], "sets": {}}
+    results = {"model": embedder.name, "sets": {}}
     for set_name, (files, labels) in load_eval_sets(params).items():
         print(f"[{set_name}] {len(files)} photos, {len(set(labels))} dogs")
         results["sets"][set_name] = evaluate_set(
