@@ -12,6 +12,7 @@ __pycache__/
 /artifacts/
 mlruns/
 mlflow/
+mlflow.db
 
 # Secrets
 .env
