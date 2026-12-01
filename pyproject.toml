@@ -1,0 +1,50 @@
+[project]
+name = "petmatch"
+version = "0.1.0"
+description = "Lost-dog re-identification: embed a dog photo and rank look-alike photos in a gallery."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Embedding model + experiment tracking (heavy: pulls in torch)
+ml = [
+    "torch>=2.2",
+    "transformers>=4.40",
+    "mlflow>=2.12",
+]
+# HTTP API
+serve = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",   # required by FastAPI's TestClient
+    "ruff>=0.4",
+    "fastapi>=0.110",
+    "python-multipart>=0.0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/petmatch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

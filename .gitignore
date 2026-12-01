@@ -1,0 +1,21 @@
+/references/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Data and artifacts are versioned with DVC, never with Git
+/data/
+/artifacts/
+mlruns/
+mlflow/
+
+# Secrets
+.env
+kaggle.json
+
+# macOS
+.DS_Store

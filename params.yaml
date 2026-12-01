@@ -1,0 +1,19 @@
+data:
+  dir: data
+  artifacts_dir: artifacts
+  reports_dir: reports
+
+split:
+  # Identities (dogs), not images, are split so no dog appears in both sets.
+  test_frac: 0.2
+  seed: 42
+  min_images: 2        # a dog needs >= 2 photos to be evaluable as a query
+
+model:
+  name: facebook/dinov2-small
+  batch_size: 32
+  device: auto         # auto | cpu | mps | cuda
+
+eval:
+  ks: [1, 5, 10]
+  perturbations: [low_light, bright, noise, blur, rotate, jpeg]
