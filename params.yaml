@@ -9,11 +9,22 @@ split:
   seed: 42
   min_images: 2        # a dog needs >= 2 photos to be evaluable as a query
 
+petfinder:
+  # Kaggle competition data: placed by hand in data/raw/ (needs the user's Kaggle account).
+  zip_name: petfinder-adoption-prediction.zip
+  min_photos: 2        # keep pets with >= 2 photos; only dogs listed alone (Quantity == 1)
+
 model:
-  name: facebook/dinov2-small
+  name: facebook/dinov2-small   # or "color-hist" for the non-learned baseline
   batch_size: 32
   device: auto         # auto | cpu | mps | cuda
 
 eval:
   ks: [1, 5, 10]
   perturbations: [low_light, bright, noise, blur, rotate, jpeg]
+  seed: 42
+  # DogFaceNet held-out dogs are for model selection; PetFinder is the out-of-domain final test.
+  # PetFinder is subsampled by dog because the similarity matrix grows with photos squared.
+  sets:
+    dogfacenet_val: {max_dogs: null}
+    petfinder: {max_dogs: 1000}

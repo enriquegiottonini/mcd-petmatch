@@ -1,15 +1,19 @@
 stages:
+  # NOTE: outs list individual files, never data/raw/ as a whole. DVC deletes a stage's outputs
+  # before re-running it, and data/raw/ also holds the PetFinder zip placed there by hand.
   download:
     cmd: python -m petmatch.data download
     deps:
       - src/petmatch/data.py
     outs:
-      - data/raw
+      - data/raw/DogFaceNet_224resized.zip
+      - data/raw/classes_train.txt
+      - data/raw/classes_test.txt
 
   extract:
     cmd: python -m petmatch.data extract
     deps:
-      - data/raw
+      - data/raw/DogFaceNet_224resized.zip
       - src/petmatch/data.py
     outs:
       - data/interim/dogfacenet
@@ -33,6 +37,53 @@ stages:
     outs:
       - data/processed/split.json
 
+  # Manual input: the Kaggle zip must already be in data/raw/ (see params.yaml).
+  # The extracted images are large and regenerable, so they are not stored in the DVC cache.
+  petfinder_prepare:
+    cmd: python -m petmatch.petfinder
+    deps:
+      - data/raw/petfinder-adoption-prediction.zip
+      - src/petmatch/petfinder.py
+    params:
+      - petfinder
+    outs:
+      - data/interim/petfinder:
+          cache: false
+      - data/processed/petfinder_index.json
+
+  validate:
+    cmd: python -m petmatch.validate
+    deps:
+      - data/interim/dogfacenet
+      - data/interim/petfinder
+      - data/processed/split.json
+      - data/processed/petfinder_index.json
+      - src/petmatch/validate.py
+    params:
+      - split
+      - petfinder
+    metrics:
+      - reports/validation.json:
+          cache: false
+
+  baseline_color:
+    cmd: python -m petmatch.evaluate --model color-hist --out reports/metrics_color_hist.json
+    deps:
+      - data/interim/dogfacenet
+      - data/interim/petfinder
+      - data/processed/split.json
+      - data/processed/petfinder_index.json
+      - src/petmatch/baselines.py
+      - src/petmatch/evalsets.py
+      - src/petmatch/evaluate.py
+      - src/petmatch/metrics.py
+      - src/petmatch/perturb.py
+    params:
+      - eval
+    metrics:
+      - reports/metrics_color_hist.json:
+          cache: false
+
   embed:
     cmd: python -m petmatch.embed
     deps:
@@ -44,10 +95,14 @@ stages:
       - artifacts/embeddings.npz
 
   evaluate:
-    cmd: python -m petmatch.evaluate
+    cmd: python -m petmatch.evaluate --out reports/metrics.json
     deps:
-      - artifacts/embeddings.npz
+      - data/interim/dogfacenet
+      - data/interim/petfinder
       - data/processed/split.json
+      - data/processed/petfinder_index.json
+      - src/petmatch/embed.py
+      - src/petmatch/evalsets.py
       - src/petmatch/evaluate.py
       - src/petmatch/metrics.py
       - src/petmatch/perturb.py

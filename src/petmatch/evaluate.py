@@ -1,76 +1,81 @@
-"""Open-set retrieval evaluation on held-out dogs, clean and under perturbations.
+"""Open-set retrieval evaluation on named eval sets, clean and under perturbations.
 
-Protocol: every test photo is a query against all *other* test photos (leave-one-out).
+Protocol: every photo is a query against all *other* photos of the set (leave-one-out).
 For a perturbed run the query is the perturbed photo and the gallery stays clean, which is
 the realistic case: a blurry night photo of a lost dog vs. clean photos on file.
 
-Run as:  python -m petmatch.evaluate
+Run as:  python -m petmatch.evaluate [--model NAME] [--out reports/metrics.json]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from petmatch import perturb
-from petmatch.config import load_params, paths
-from petmatch.embed import Embedder, HFEmbedder
+from petmatch.config import ROOT, load_params
+from petmatch.embed import Embedder, embed_paths, make_embedder
+from petmatch.evalsets import load_eval_sets
 from petmatch.metrics import retrieval_metrics
 
 
-def evaluate(
+def evaluate_set(
     embedder: Embedder,
-    clean_emb: np.ndarray,
+    files: list[Path],
     labels: np.ndarray,
-    image_files: list,
     perturbations: list[str],
     ks: tuple[int, ...],
 ) -> dict[str, dict]:
-    results = {
-        "clean": retrieval_metrics(clean_emb, labels, clean_emb, labels, ks, exclude_self=True)
-    }
+    clean = embed_paths(embedder, files)
+    results = {"clean": retrieval_metrics(clean, labels, clean, labels, ks, exclude_self=True)}
     for name in perturbations:
-        imgs = [perturb.apply(name, Image.open(f), seed=i) for i, f in enumerate(image_files)]
-        q = embedder.embed(imgs)
-        results[name] = retrieval_metrics(q, labels, clean_emb, labels, ks, exclude_self=True)
+        q = embed_paths(embedder, files, transform=lambda img, i, n=name: perturb.apply(n, img, i))
+        results[name] = retrieval_metrics(q, labels, clean, labels, ks, exclude_self=True)
     return results
 
 
+def _mlflow_key(set_name: str, cond: str, metric: str) -> str:
+    # MLflow metric names cannot contain "@"
+    return f"{set_name}/{cond}/{metric.replace('@', '_at_')}"
+
+
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", help="override model.name from params.yaml (e.g. color-hist)")
+    ap.add_argument("--out", default="reports/metrics.json")
+    args = ap.parse_args()
+
     params = load_params()
-    p = paths(params)
-    m, e = params["model"], params["eval"]
+    if args.model:
+        params["model"]["name"] = args.model
+    e = params["eval"]
 
-    z = np.load(p["artifacts"] / "embeddings.npz", allow_pickle=False)
-    if str(z["model_name"]) != m["name"]:
-        raise SystemExit("embeddings.npz was built with a different model; rerun the embed stage")
-    split = json.loads((p["processed"] / "split.json").read_text())
-    keep = np.isin(z["labels"], split["test"])
+    embedder = make_embedder(params["model"])
+    results = {"model": params["model"]["name"], "sets": {}}
+    for set_name, (files, labels) in load_eval_sets(params).items():
+        print(f"[{set_name}] {len(files)} photos, {len(set(labels))} dogs")
+        results["sets"][set_name] = evaluate_set(
+            embedder, files, labels, e["perturbations"], tuple(e["ks"])
+        )
+        for cond, r in results["sets"][set_name].items():
+            line = "  ".join(f"{k}={v:.3f}" for k, v in r.items() if k != "n_queries")
+            print(f"  {cond:>10}: {line}")
 
-    embedder = HFEmbedder(m["name"], m["batch_size"], m["device"])
-    results = evaluate(
-        embedder,
-        z["embeddings"][keep],
-        z["labels"][keep],
-        [p["interim"] / x for x in z["paths"][keep]],
-        e["perturbations"],
-        tuple(e["ks"]),
-    )
-
-    p["reports"].mkdir(parents=True, exist_ok=True)
-    (p["reports"] / "metrics.json").write_text(json.dumps(results, indent=2))
-    for cond, r in results.items():
-        print(f"{cond:>10}: " + "  ".join(f"{k}={v:.3f}" for k, v in r.items() if k != "n_queries"))
+    out = ROOT / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=2))
 
     try:  # experiment tracking is optional locally, always on in compose
         import mlflow
 
-        with mlflow.start_run(run_name=f"eval-{m['name']}"):
-            mlflow.log_params({"model": m["name"], **params["split"]})
-            for cond, r in results.items():
-                mlflow.log_metrics({f"{cond}/{k}": v for k, v in r.items()})
+        with mlflow.start_run(run_name=f"eval-{results['model']}"):
+            mlflow.log_params({"model": results["model"], **params["split"]})
+            for set_name, conds in results["sets"].items():
+                for cond, r in conds.items():
+                    mlflow.log_metrics({_mlflow_key(set_name, cond, k): v for k, v in r.items()})
     except ImportError:
         pass
 

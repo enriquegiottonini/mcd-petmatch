@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "dogfacenet_unreadable_images": 0,
+  "dogfacenet_dogs_below_min_images": 0,
+  "split_identity_overlap": 0,
+  "split_unassigned_dogs": 0,
+  "duplicate_images_across_split": 0,
+  "petfinder_missing_files": 0,
+  "petfinder_unreadable_images": 0,
+  "petfinder_dogs_below_min_photos": 0
+}

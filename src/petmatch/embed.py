@@ -5,6 +5,7 @@ Run as:  python -m petmatch.embed     (embeds every dataset image, writes artifa
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol
 
 import numpy as np
@@ -58,10 +59,31 @@ class HFEmbedder:
         return l2_normalize(np.concatenate(chunks))
 
 
-def embed_paths(embedder: Embedder, image_paths: list, batch: int = 256) -> np.ndarray:
+def make_embedder(model_cfg: dict) -> Embedder:
+    """Build the embedder named in params (or the colour-histogram baseline)."""
+    if model_cfg["name"] == "color-hist":
+        from petmatch.baselines import ColorHistEmbedder
+
+        return ColorHistEmbedder()
+    return HFEmbedder(model_cfg["name"], model_cfg["batch_size"], model_cfg["device"])
+
+
+def embed_paths(
+    embedder: Embedder,
+    image_paths: list,
+    batch: int = 256,
+    transform: Callable[[Image.Image, int], Image.Image] | None = None,
+) -> np.ndarray:
+    """Embed image files in chunks (so large sets never sit in memory as PIL images).
+
+    `transform(img, global_index)` is applied before embedding, e.g. a perturbation.
+    """
     out = []
     for i in range(0, len(image_paths), batch):
-        imgs = [Image.open(p).convert("RGB") for p in image_paths[i : i + batch]]
+        imgs = []
+        for j, path in enumerate(image_paths[i : i + batch], start=i):
+            img = Image.open(path).convert("RGB")
+            imgs.append(transform(img, j) if transform else img)
         out.append(embedder.embed(imgs))
     return np.concatenate(out)
 
@@ -71,7 +93,7 @@ def main() -> None:
     p = paths(params)
     m = params["model"]
     image_paths, labels = list_images(p["interim"])
-    embedder = HFEmbedder(m["name"], m["batch_size"], m["device"])
+    embedder = make_embedder(m)
     embs = embed_paths(embedder, image_paths)
     p["artifacts"].mkdir(parents=True, exist_ok=True)
     np.savez_compressed(

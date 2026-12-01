@@ -20,6 +20,8 @@ def paths(params: dict) -> dict[str, Path]:
     return {
         "raw": d / "raw",
         "interim": d / "interim" / "dogfacenet",
+        "petfinder_zip": d / "raw" / params["petfinder"]["zip_name"],
+        "petfinder": d / "interim" / "petfinder",
         "processed": d / "processed",
         "artifacts": ROOT / params["data"]["artifacts_dir"],
         "reports": ROOT / params["data"]["reports_dir"],
