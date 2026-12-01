@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Install (no torch needed: tests use a fake embedder)
+      - name: Install (no torch needed, tests use a fake embedder)
         run: uv sync --extra dev --python 3.12
       - name: Lint
         run: uv run ruff check .
