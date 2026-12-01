@@ -1,136 +1,347 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Find my dog</title>
+<title>Encuentra a mi perro</title>
 <style>
+  /* Retro Windows 95 look: teal desktop, grey bevelled windows, navy title bars. No external
+     fonts or images, so it works offline inside the Docker image. */
   :root {
-    --bg: #fafaf7; --card: #ffffff; --text: #1d2420; --muted: #5f6b64; --line: #dfe4de;
-    --accent: #2f7d4f; --accent-soft: #e4f2e9; --bad: #b3402f; --bad-soft: #f8e6e2;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151a17; --card: #1d2420; --text: #e9eee9; --muted: #98a59c; --line: #2c3631;
-      --accent: #5fbf84; --accent-soft: #1d3326; --bad: #e8806e; --bad-soft: #3a211c;
-    }
+    --desk: #008080; --face: #c0c0c0; --hi: #ffffff; --light: #dfdfdf; --shadow: #808080;
+    --dark: #0a0a0a; --navy: #000080; --title2: #1084d0; --text: #000000;
+    --raised: inset -1px -1px var(--dark), inset 1px 1px var(--hi),
+              inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+    --sunken: inset -1px -1px var(--hi), inset 1px 1px var(--shadow),
+              inset -2px -2px var(--light), inset 2px 2px var(--dark);
+    --font: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Geneva, "Segoe UI", Verdana, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  .lead { color: var(--muted); margin: 0 0 20px; }
-  form, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-                padding: 16px; }
+  [hidden] { display: none !important; }
+  html { background: var(--desk); }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 13px/1.45 var(--font);
+         background: var(--desk); padding-bottom: 54px; }
+  body.busy, body.busy * { cursor: wait !important; }       /* the hourglass */
+  main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+
+  /* --- windows */
+  .window { background: var(--face); box-shadow: var(--raised), 3px 3px 0 rgba(0,0,0,.35);
+            padding: 3px; }
+  .titlebar { display: flex; align-items: center; gap: 6px; padding: 3px 4px; color: #fff;
+              background: linear-gradient(90deg, var(--navy), var(--title2)); font-weight: 700; }
+  .titlebar h1, .titlebar h2 { margin: 0; font-size: 13px; flex: 1; white-space: nowrap;
+                               overflow: hidden; text-overflow: ellipsis; }
+  .tb-buttons { display: flex; gap: 2px; }
+  .tb-btn { width: 18px; height: 16px; padding: 0; display: grid; place-items: center;
+            background: var(--face); box-shadow: var(--raised); border: 0; color: var(--text);
+            font: 700 11px/1 var(--font); }
+  button.tb-btn { cursor: pointer; }
+  button.tb-btn:active { box-shadow: var(--sunken); }
+  .menubar { display: flex; gap: 16px; padding: 3px 8px; border-bottom: 1px solid var(--shadow);
+             box-shadow: 0 1px 0 var(--hi); }
+  .win-body { padding: 12px; }
+  .statusbar { display: flex; gap: 3px; padding: 3px 3px 0; }
+  .statusbar span { padding: 2px 8px; box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hi); }
+  .statusbar span:first-child { flex: 1; }
+
+  .lead { margin: 0 0 12px; }
+
+  /* --- upload boxes */
   .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .slot { border: 2px dashed var(--line); border-radius: 10px; padding: 10px; cursor: pointer;
-          display: flex; flex-direction: column; gap: 6px; min-height: 230px; }
-  .slot:hover, .slot:focus-within { border-color: var(--accent); }
-  .slot strong { font-size: .95rem; }
-  .slot small { color: var(--muted); }
-  .slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .slot img { width: 100%; height: 150px; object-fit: contain; border-radius: 6px;
-              background: var(--bg); display: none; }
+  .slot { background: #fff; box-shadow: var(--sunken); padding: 10px; cursor: pointer;
+          display: flex; flex-direction: column; gap: 6px; min-height: 250px; }
+  .slot:focus-within { outline: 1px dotted var(--text); outline-offset: -5px; }
+  .slot strong { font-size: 13px; }
+  .slot small { color: #404040; }
+  .slot input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .slot img { width: 100%; height: 150px; object-fit: contain; display: none; background: var(--face);
+              box-shadow: var(--sunken); padding: 3px; }
   .slot.has img { display: block; }
-  .pick { margin-top: auto; text-align: center; padding: 8px; border-radius: 8px;
-          background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .9rem; }
-  .slot.has .pick { background: none; font-weight: 500; }
-  .row { display: flex; gap: 12px; align-items: end; margin-top: 14px; flex-wrap: wrap; }
-  label.k { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); }
-  input[type=number] { width: 90px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
-                       background: var(--bg); color: var(--text); font: inherit; }
-  button { padding: 10px 20px; border: 0; border-radius: 8px; background: var(--accent);
-           color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: progress; }
-  #result { margin-top: 20px; }
-  .banner { border-radius: 10px; padding: 14px 16px; font-weight: 600; }
-  .banner.ok { background: var(--accent-soft); color: var(--accent); }
-  .banner.no { background: var(--bad-soft); color: var(--bad); }
-  .banner span { display: block; font-weight: 400; color: var(--text); font-size: .92rem; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-          gap: 12px; margin-top: 14px; }
-  .match { background: var(--card); border: 2px solid var(--line); border-radius: 10px;
-           overflow: hidden; display: flex; flex-direction: column; }
-  .match.target { border-color: var(--accent); background: var(--accent-soft); }
-  .match.miss { border-style: dashed; opacity: .85; }
-  .match .ph { position: relative; aspect-ratio: 1; background: var(--bg); }
+  .pick { margin-top: auto; text-align: center; padding: 5px 10px; background: var(--face);
+          box-shadow: var(--raised); overflow-wrap: anywhere; }
+  .slot:active .pick { box-shadow: var(--sunken); }
+  .row { display: flex; gap: 14px; align-items: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  label.k { display: flex; flex-direction: column; gap: 3px; }
+  input[type=number] { width: 78px; padding: 4px 6px; border: 0; background: #fff; color: var(--text);
+                       box-shadow: var(--sunken); font: inherit; }
+  input[type=number]:focus { outline: 1px dotted var(--text); outline-offset: -4px; }
+  button#go { padding: 6px 26px; background: var(--face); color: var(--text); border: 0;
+              box-shadow: var(--raised); font: 700 13px var(--font); cursor: pointer; }
+  button#go:active:not(:disabled) { box-shadow: var(--sunken); padding: 7px 25px 5px 27px; }
+  button#go:focus-visible { outline: 1px dotted var(--text); outline-offset: -5px; }
+  button#go:disabled { color: var(--shadow); text-shadow: 1px 1px 0 var(--hi); cursor: wait; }
+
+  /* --- results */
+  #result { display: grid; gap: 12px; }
+  .banner { display: flex; gap: 14px; align-items: flex-start; padding: 12px; background: #fff;
+            box-shadow: var(--sunken); }
+  .banner::before { flex: none; width: 34px; height: 34px; display: grid; place-items: center; }
+  .banner.ok::before { content: "i"; border-radius: 50%; background: var(--navy); color: #fff;
+                       font: italic 700 24px Georgia, "Times New Roman", serif;
+                       box-shadow: inset -2px -2px 0 #000040, inset 2px 2px 0 #4040c0; }
+  .banner.no::before { content: "!"; background: #ffff00; color: var(--text); width: 36px;
+                       clip-path: polygon(50% 0, 100% 100%, 0 100%); place-items: end center;
+                       font: 900 20px/1 var(--font); padding-bottom: 3px; }
+  .banner .msg { font-weight: 700; }
+  .banner .msg span { display: block; font-weight: 400; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 10px; }
+  .match { background: #fff; box-shadow: var(--sunken); padding: 6px; display: flex;
+           flex-direction: column; gap: 6px; }
+  .match.target { background: var(--navy); color: #fff; }
+  .match.miss { outline: 1px dotted var(--text); outline-offset: -4px; }
+  .match .ph { position: relative; aspect-ratio: 1; background: var(--face); box-shadow: var(--sunken);
+               padding: 2px; }
   .match img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .match .noimg { display: grid; place-items: center; height: 100%; color: var(--muted);
-                  font-size: .8rem; }
-  .match .rank { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff;
-                 border-radius: 6px; padding: 1px 8px; font-size: .8rem; font-weight: 700; }
-  .match .meta { padding: 8px 10px 10px; font-size: .9rem; }
+  .match .noimg { display: grid; place-items: center; height: 100%; color: var(--shadow); font-size: 12px; }
+  .match .rank { position: absolute; top: 5px; left: 5px; padding: 0 6px; background: var(--face);
+                 color: var(--text); box-shadow: var(--raised); font-size: 12px; font-weight: 700; }
   .match .meta b { display: block; }
-  .match.target .meta b { color: var(--accent); }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; }
-  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-  .sub { color: var(--muted); font-size: .8rem; }
-  .seen { display: flex; gap: 14px; margin-top: 14px; padding: 12px; background: var(--card);
-          border: 1px solid var(--line); border-radius: 10px; align-items: flex-start; flex-wrap: wrap; }
-  .seen figure { margin: 0; text-align: center; width: 110px; }
-  .seen img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; display: block; }
-  .seen figcaption { font-size: .78rem; color: var(--muted); margin-top: 4px; }
-  .seen figcaption.warn { color: var(--bad); }
-  .seen p { flex: 1 1 200px; margin: 0; font-size: .85rem; color: var(--muted); }
-  h2 { font-size: 1rem; margin: 22px 0 0; color: var(--muted); font-weight: 600; }
-  .note { color: var(--muted); font-size: .85rem; margin-top: 16px; }
-  .err { color: var(--bad); }
-  @media (max-width: 520px) { .photos { grid-template-columns: 1fr; } }
+  .match .sub { font-size: 12px; opacity: .85; }
+  .bar { height: 14px; margin-top: 4px; background: #fff; box-shadow: var(--sunken); padding: 2px; }
+  .bar i { display: block; height: 100%;
+           background: repeating-linear-gradient(90deg, var(--navy) 0 7px, transparent 7px 9px); }
+  .seen { position: relative; margin-top: 8px; padding: 16px 12px 10px; display: flex; gap: 14px;
+          flex-wrap: wrap; align-items: flex-start; border: 1px solid var(--shadow);
+          box-shadow: 1px 1px 0 var(--hi), inset 1px 1px 0 var(--hi); }
+  .seen .legend { position: absolute; top: -9px; left: 10px; padding: 0 5px; background: var(--face); }
+  .seen figure { margin: 0; text-align: center; width: 112px; }
+  .seen img { width: 112px; height: 112px; object-fit: cover; display: block; box-shadow: var(--sunken);
+              padding: 2px; background: var(--face); }
+  .seen figcaption { font-size: 12px; margin-top: 4px; }
+  .seen figcaption.warn { color: #a00000; font-weight: 700; }
+  .seen p { flex: 1 1 190px; margin: 0; }
+  h2.sec { margin: 4px 0 0; font-size: 13px; }
+  .vecs { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 4px; }
+  .vecs figure { margin: 0; width: 200px; }
+  .vecs figcaption { font-weight: 700; margin-bottom: 4px; }
+  .vecs .half { font-size: 11px; color: #404040; margin: 4px 0 2px; }
+  canvas.v { display: block; width: 192px; image-rendering: pixelated; box-shadow: var(--sunken);
+             padding: 2px; background: #fff; cursor: crosshair; }
+  .mono { font: 11px/1.4 "Courier New", Courier, monospace; margin-top: 5px; overflow-wrap: anywhere; }
+  details.full { flex-basis: 100%; margin-top: 8px; }
+  details.full summary { cursor: pointer; font-weight: 700; padding: 2px 0; }
+  .fullboxes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .fullboxes label { flex: 1 1 280px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+  textarea.nums { width: 100%; height: 190px; resize: vertical; border: 0; padding: 5px 6px; background: #fff;
+                  color: var(--text); box-shadow: var(--sunken); white-space: pre; overflow: auto;
+                  font: 11px/1.45 "Courier New", Courier, monospace; }
+  .scale { display: flex; align-items: center; gap: 6px; font-size: 11px; margin: 8px 0 0; flex-basis: 100%; }
+  .scale i { display: block; width: 120px; height: 10px; box-shadow: var(--sunken);
+             background: linear-gradient(90deg, #000080, #ffffff, #c00000); }
+  #details { display: grid; gap: 12px; margin-top: 18px; }
+  #details:empty { display: none; }
+  .progress { height: 20px; background: #fff; box-shadow: var(--sunken); padding: 3px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 45%;
+                background: repeating-linear-gradient(90deg, var(--navy) 0 9px, transparent 9px 12px);
+                animation: slide 1.4s linear infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(230%); } }
+  @media (prefers-reduced-motion: reduce) { .progress i { animation: none; } }
+  .err { margin: 0; }
+
+  /* --- taskbar */
+  .taskbar { position: fixed; left: 0; right: 0; bottom: 0; height: 38px; z-index: 10;
+             display: flex; align-items: center; gap: 4px; padding: 3px 4px; background: var(--face);
+             box-shadow: inset 0 1px 0 var(--light), inset 0 2px 0 var(--hi); }
+  .start { display: flex; align-items: center; gap: 6px; padding: 3px 10px; font-weight: 700;
+           background: var(--face); box-shadow: var(--raised); height: 28px; }
+  .flag { width: 16px; height: 16px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 1px; }
+  .flag i:nth-child(1) { background: #ff0000; } .flag i:nth-child(2) { background: #00a000; }
+  .flag i:nth-child(3) { background: #0000ff; } .flag i:nth-child(4) { background: #ffd000; }
+  .task { height: 28px; min-width: 120px; max-width: 190px; padding: 0 10px; text-align: left; overflow: hidden;
+          text-overflow: ellipsis; white-space: nowrap; background: var(--face); border: 0; color: var(--text);
+          box-shadow: var(--raised); font: 13px var(--font); cursor: pointer; }
+  .task.active { box-shadow: var(--sunken); font-weight: 700;
+                 background: repeating-conic-gradient(var(--face) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px; }
+  .tray { margin-left: auto; padding: 4px 10px; box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hi); }
+
+  @media (max-width: 560px) {
+    main { padding: 12px 8px; }
+    .photos { grid-template-columns: 1fr; }
+    .slot { min-height: 0; }
+    .task { min-width: 0; max-width: 110px; padding: 0 6px; }
+    .start span.label { display: none; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Find my dog</h1>
-  <p class="lead">Upload a <b>source</b> photo and a <b>target</b> photo of the same dog. The target is
-  hidden among hundreds of other dogs, and the source is used to search for it. You'll see the
-  closest matches and whether your target was found.</p>
-
-  <form id="form">
-    <div class="photos">
-      <label class="slot" id="slot-source">
-        <strong>Source photo</strong>
-        <small>The photo you search with (e.g. the "lost dog" picture).</small>
-        <img alt="Preview of the source photo">
-        <span class="pick">Choose a photo</span>
-        <input type="file" name="source" accept="image/*" required>
-      </label>
-      <label class="slot" id="slot-target">
-        <strong>Target photo</strong>
-        <small>Another photo of the same dog, which should be found.</small>
-        <img alt="Preview of the target photo">
-        <span class="pick">Choose a photo</span>
-        <input type="file" name="target" accept="image/*" required>
-      </label>
+  <section class="window" aria-labelledby="t-main">
+    <div class="titlebar">
+      <span aria-hidden="true">🐕</span>
+      <h1 id="t-main">Encuentra a mi perro</h1>
+      <div class="tb-buttons" aria-hidden="true">
+        <span class="tb-btn">_</span><span class="tb-btn">□</span><span class="tb-btn">✕</span>
+      </div>
     </div>
-    <div class="row">
-      <label class="k">Top-k
-        <input type="number" name="k" value="5" min="1" max="50">
-      </label>
-      <button type="submit" id="go">Search</button>
+    <div class="menubar" aria-hidden="true">
+      <span><u>A</u>rchivo</span><span><u>E</u>dición</span><span><u>V</u>er</span><span>Ay<u>u</u>da</span>
     </div>
-  </form>
+    <div class="win-body">
+      <p class="lead">Sube una foto de <b>origen</b> y una foto <b>objetivo</b> del mismo perro. El objetivo
+      se esconde entre cientos de otros perros y la foto de origen se usa para buscarlo. Verás las
+      coincidencias más cercanas y si tu objetivo fue encontrado.</p>
 
-  <div id="result" aria-live="polite"></div>
+      <form id="form">
+        <div class="photos">
+          <label class="slot" id="slot-source">
+            <strong>Foto de origen</strong>
+            <small>La foto con la que buscas (por ejemplo, la foto del perro perdido).</small>
+            <img alt="Vista previa de la foto de origen">
+            <span class="pick">Elegir una foto</span>
+            <input type="file" name="source" accept="image/*" required>
+          </label>
+          <label class="slot" id="slot-target">
+            <strong>Foto objetivo</strong>
+            <small>Otra foto del mismo perro, que debería encontrarse.</small>
+            <img alt="Vista previa de la foto objetivo">
+            <span class="pick">Elegir una foto</span>
+            <input type="file" name="target" accept="image/*" required>
+          </label>
+        </div>
+        <div class="row">
+          <label class="k">Top-k
+            <input type="number" name="k" value="5" min="1" max="50">
+          </label>
+          <button type="submit" id="go">Buscar</button>
+        </div>
+      </form>
+    </div>
+    <div class="statusbar">
+      <span id="status" role="status">Listo</span>
+      <span>Las fotos no se guardan</span>
+    </div>
+  </section>
 
-  <p class="note">Photos are processed in memory and are not saved. The other dogs shown are
-  from the DogFaceNet research dataset (CC-BY 4.0), identified only by a number.</p>
+  <section class="window" id="win-results" aria-labelledby="t-results" hidden>
+    <div class="titlebar">
+      <span aria-hidden="true">🔍</span>
+      <h2 id="t-results">Resultados de la búsqueda</h2>
+      <div class="tb-buttons">
+        <span class="tb-btn" aria-hidden="true">_</span><span class="tb-btn" aria-hidden="true">□</span>
+        <button type="button" class="tb-btn" id="close-results" aria-label="Cerrar los resultados"
+                title="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div id="result" aria-live="polite"></div>
+      <p class="lead" style="margin:14px 0 0;font-size:12px">Los demás perros mostrados son del conjunto de
+      datos de investigación DogFaceNet (CC-BY 4.0) y se identifican solo con un número.</p>
+      <div id="details"></div>
+    </div>
+  </section>
 </main>
 
+<nav class="taskbar" aria-label="Ventanas abiertas">
+  <span class="start" aria-hidden="true"><span class="flag"><i></i><i></i><i></i><i></i></span>
+    <span class="label">Inicio</span></span>
+  <button type="button" class="task active" id="task-main">Encuentra a mi perro</button>
+  <button type="button" class="task" id="task-results" hidden>Resultados de la búsqueda</button>
+  <span class="tray" id="clock" aria-hidden="true"></span>
+</nav>
+
 <script>
+  // Every user-facing string lives here (Spanish), so a language is easy to add or change.
+  const T = {
+    choose: 'Elegir una foto',
+    change: (name) => `${name} (clic para cambiar)`,
+    ready: 'Listo',
+    searching: 'Buscando… encontrar la cabeza en cada foto puede tardar unos segundos',
+    searchingLabel: 'Buscando',
+    error: 'Error',
+    wentWrong: (msg) => `Algo salió mal: ${msg}`,
+    requestFailed: 'La solicitud falló',
+    // messages the API returns in English, as shown to the user
+    apiErrors: {
+      'file is not a readable image': 'El archivo no es una imagen válida.',
+      'k must be between 1 and 50': 'El valor de top-k debe estar entre 1 y 50.',
+    },
+    found: (r, k) => `Objetivo encontrado en el puesto ${r} (top-${k})`,
+    foundSub: (s) => `Similitud con tu foto de origen: ${s}`,
+    notFound: (k) => `Objetivo no encontrado en el top-${k}`,
+    notFoundSub: (r, n, s) => `Quedó en el puesto ${r} de ${n} candidatos (similitud ${s}). `,
+    tryLargerK: 'Prueba con un top-k mayor.',
+    notSame: 'El modelo no cree que estas dos fotos muestren al mismo perro.',
+    yourTarget: '★ Tu objetivo',
+    dog: (id) => `Perro #${id}`,
+    dogAlt: (id) => `Perro ${id}`,
+    targetAlt: 'Tu foto objetivo',
+    similarity: (s) => `similitud ${s}`,
+    noPhoto: 'sin foto',
+    sawLegend: 'Lo que vio el modelo',
+    source: 'Origen',
+    target: 'Objetivo',
+    cropAlt: (who) => `Foto de ${who.toLowerCase()} recortada a la cabeza del perro`,
+    headFound: (who) => `${who}: cabeza encontrada`,
+    headMissing: (who) => `${who}: no se encontró cabeza, se usó la foto completa`,
+    cropNote: 'Cada foto se recorta a la cabeza del perro antes de compararla. ' +
+              'Estos son los recortes que vio el modelo.',
+    whereRanked: 'Dónde quedó tu objetivo',
+    techTitle: 'Detalles técnicos: lo que ve el modelo',
+    vecLegend: 'Lo que ve el modelo: el vector',
+    vecIntro: (n) => `Para el modelo, cada foto es una lista de ${n} números: su "huella". ` +
+      'Cada casilla es uno de esos números. Pasa el cursor sobre una casilla para ver su valor. ' +
+      'Dos fotos del mismo perro tienden a pintar patrones parecidos.',
+    vecProduct: 'Origen × objetivo',
+    vecHalfGlobal: 'Resumen global de la foto (CLS)',
+    vecHalfParts: 'Promedio de las partes de la foto',
+    vecFirst: (txt) => `primeros: ${txt}`,
+    vecLength: (n) => `longitud del vector: ${n}`,
+    vecProductNote: (sum, same, n) => 'Aquí se multiplican las dos listas casilla por casilla: rojo = las dos ' +
+      `fotos coinciden en esa casilla, azul = discrepan (colores más intensos que arriba para que se note). ` +
+      `Van en el mismo sentido en ${same} de ${n} casillas, y la suma de todas es la similitud: ${sum}.`,
+    vecNegative: 'negativo', vecPositive: 'positivo',
+    vecFullSummary: (n) => `Ver los ${n} números completos, hasta el último`,
+    vecFullLabel: (who, n) => `${who}: números #0 al #${n - 1}`,
+    doneFound: (r) => `Listo: objetivo encontrado en el puesto ${r}`,
+    doneNotFound: (k, r) => `Listo: objetivo fuera del top-${k} (puesto ${r})`,
+  };
+
   const form = document.getElementById('form');
   const result = document.getElementById('result');
+  const details = document.getElementById('details');
   const go = document.getElementById('go');
+  const winResults = document.getElementById('win-results');
+  const taskResults = document.getElementById('task-results');
+  const status = document.getElementById('status');
+
+  const setStatus = (text) => { status.textContent = text; };
+  const taskMain = document.getElementById('task-main');
+  // Like Windows: only the button of the focused window looks pressed.
+  const focusTask = (which) => {
+    taskMain.classList.toggle('active', which === 'main');
+    taskResults.classList.toggle('active', which === 'results');
+  };
+  function showResults(visible) {
+    winResults.hidden = !visible;
+    focusTask(visible ? 'results' : 'main');
+    if (visible) {
+      taskResults.hidden = false;
+      winResults.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+  document.getElementById('close-results').addEventListener('click', () => {
+    showResults(false);
+    taskResults.hidden = true;               // closing a window removes its taskbar button
+  });
+  taskResults.addEventListener('click', () => showResults(winResults.hidden));  // minimise / restore
+  taskMain.addEventListener('click', () => {
+    focusTask('main');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  const clock = document.getElementById('clock');
+  const tick = () => { clock.textContent = new Date().toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }); };
+  tick(); setInterval(tick, 30000);
 
   for (const slot of document.querySelectorAll('.slot')) {
     slot.querySelector('input').addEventListener('change', (e) => {
       const file = e.target.files[0];
       const img = slot.querySelector('img');
       const pick = slot.querySelector('.pick');
-      if (!file) { slot.classList.remove('has'); pick.textContent = 'Choose a photo'; return; }
+      if (!file) { slot.classList.remove('has'); pick.textContent = T.choose; return; }
       img.src = URL.createObjectURL(file);
       slot.classList.add('has');
-      pick.textContent = `${file.name} (click to change)`;
+      pick.textContent = T.change(file.name);
     });
   }
 
@@ -140,66 +351,160 @@
     return node;
   }
 
+  // ---- the embedding as a picture: one cell per number (blue = negative, white = 0, red = positive)
+  const COLS = 32;
+  function paint(canvas, values, scale, offset) {
+    const rows = Math.ceil(values.length / COLS);
+    canvas.width = COLS; canvas.height = rows;
+    canvas.style.height = `${Math.round(192 * rows / COLS)}px`;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(COLS, rows);
+    for (let i = 0; i < COLS * rows; i++) {
+      const v = i < values.length ? values[i] : 0;
+      const t = Math.max(-1, Math.min(1, v / scale));
+      const [r, g, b] = t < 0 ? [255 * (1 + t), 255 * (1 + t), 255 - 127 * -t]
+                              : [255 - 63 * t, 255 * (1 - t), 255 * (1 - t)];
+      img.data.set([r, g, b, i < values.length ? 255 : 0], i * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    canvas.addEventListener('mousemove', (e) => {          // hover: which number is this cell?
+      const box = canvas.getBoundingClientRect();
+      const col = Math.floor((e.clientX - box.left) / box.width * COLS);
+      const row = Math.floor((e.clientY - box.top) / box.height * rows);
+      const i = row * COLS + col;
+      canvas.title = i >= 0 && i < values.length ? `#${offset + i}: ${values[i].toFixed(3)}` : '';
+    });
+  }
+
+  function strip(label, values, scale) {
+    const half = values.length >= 64 && values.length % 2 === 0 ? values.length / 2 : values.length;
+    const parts = half < values.length ? [values.slice(0, half), values.slice(half)] : [values];
+    const names = [T.vecHalfGlobal, T.vecHalfParts];
+    const fig = el('figure', {}, el('figcaption', {}, label));
+    parts.forEach((part, k) => {
+      const canvas = el('canvas', { className: 'v', role: 'img',
+                                   'aria-label': `${label}: ${part.length} números` });
+      paint(canvas, part, scale, k * half);
+      if (parts.length > 1) fig.append(el('div', { className: 'half' }, names[k]));
+      fig.append(canvas);
+    });
+    fig.append(el('div', { className: 'mono' },
+      T.vecFirst(values.slice(0, 5).map((v) => v.toFixed(3)).join(', ') + ', …')));
+    return fig;
+  }
+
+  // The whole vector as text (every number, to the last one), 4 per line so no line needs a sideways
+  // scroll even in a narrow box: "#008:  0.0123 -0.0456 ..."
+  function fullText(values) {
+    const lines = [];
+    for (let i = 0; i < values.length; i += 4) {
+      const row = values.slice(i, i + 4).map((v) => v.toFixed(4).padStart(7)).join(' ');
+      lines.push(`#${String(i).padStart(3, '0')}: ${row}`);
+    }
+    return lines.join('\n');
+  }
+  function fullBox(label, values) {
+    const area = el('textarea', { className: 'nums', readOnly: true, spellcheck: false,
+                                  value: fullText(values), 'aria-label': T.vecFullLabel(label, values.length) });
+    return el('label', {}, T.vecFullLabel(label, values.length), area);
+  }
+
+  function vectorBox(d) {
+    const s = d.vectors.source, t = d.vectors.target;
+    const scale = Math.max(...s.map(Math.abs), ...t.map(Math.abs));
+    const prod = s.map((v, i) => v * t[i]);
+    const sum = prod.reduce((a, b) => a + b, 0);
+    const same = prod.filter((v) => v > 0).length;
+    // a few extreme cells would wash out the rest, so scale this strip by the 98th percentile
+    const sorted = prod.map(Math.abs).sort((a, b) => a - b);
+    const prodScale = sorted[Math.floor(0.98 * (sorted.length - 1))] || 1;
+    const norm = Math.sqrt(s.reduce((a, v) => a + v * v, 0));
+    return el('div', { className: 'seen' }, el('span', { className: 'legend' }, T.vecLegend),
+      el('p', { style: 'flex-basis:100%' }, T.vecIntro(s.length)),
+      el('div', { className: 'vecs' },
+        strip(T.source, s, scale), strip(T.target, t, scale),
+        strip(T.vecProduct, prod, prodScale)),
+      el('div', { className: 'scale' }, T.vecNegative, el('i'), T.vecPositive),
+      el('p', { style: 'flex-basis:100%;margin:6px 0 0' }, T.vecProductNote(sum.toFixed(2), same, prod.length)),
+      el('p', { className: 'mono', style: 'flex-basis:100%;margin:0' }, T.vecLength(norm.toFixed(2))),
+      el('details', { className: 'full', open: true }, el('summary', {}, T.vecFullSummary(s.length)),
+        el('div', { className: 'fullboxes' }, fullBox(T.source, s), fullBox(T.target, t))));
+  }
+
   function render(d) {
+    const sim = d.target_score.toFixed(2);
     const verdict = d.found
-      ? el('div', { className: 'banner ok' }, `Target found at rank ${d.target_rank} (top-${d.k})`,
-          el('span', {}, `Similarity to your source: ${d.target_score.toFixed(2)}`))
-      : el('div', { className: 'banner no' }, `Target not found in the top-${d.k}`,
-          el('span', {}, `It ranked ${d.target_rank} of ${d.candidates} candidates ` +
-                         `(similarity ${d.target_score.toFixed(2)}). ` +
-                         (d.target_rank <= 50
-                           ? 'Try a larger top-k.'
-                           : 'The model does not think these two photos show the same dog.')));
+      ? el('div', { className: 'banner ok' }, el('div', { className: 'msg' },
+          T.found(d.target_rank, d.k), el('span', {}, T.foundSub(sim))))
+      : el('div', { className: 'banner no' }, el('div', { className: 'msg' },
+          T.notFound(d.k),
+          el('span', {}, T.notFoundSub(d.target_rank, d.candidates, sim) +
+                         (d.target_rank <= 50 ? T.tryLargerK : T.notSame))));
 
     const targetPhoto = document.querySelector('#slot-target img').src;
     const card = (m, extraClass = '') => {
       const photo = m.is_target ? targetPhoto : m.image_url;
       const pct = Math.max(0, Math.min(100, Math.round(m.score * 100)));
       const ph = el('div', { className: 'ph' },
-        photo ? el('img', { src: photo, alt: m.is_target ? 'Your target photo' : `Dog ${m.dog_id}`,
+        photo ? el('img', { src: photo, alt: m.is_target ? T.targetAlt : T.dogAlt(m.dog_id),
                             loading: 'lazy' })
-              : el('div', { className: 'noimg' }, 'no photo'),
+              : el('div', { className: 'noimg' }, T.noPhoto),
         el('span', { className: 'rank' }, `#${m.rank}`));
       const meta = el('div', { className: 'meta' },
-        el('b', {}, m.is_target ? '★ Your target' : `Dog #${m.dog_id}`),
-        el('span', { className: 'sub' }, `similarity ${m.score.toFixed(2)}`),
+        el('b', {}, m.is_target ? T.yourTarget : T.dog(m.dog_id)),
+        el('span', { className: 'sub' }, T.similarity(m.score.toFixed(2))),
         el('div', { className: 'bar' }, el('i', { style: `width:${pct}%` })));
       return el('div', { className: `match ${m.is_target ? 'target' : ''} ${extraClass}` }, ph, meta);
     };
 
-    const nodes = [verdict];
-    if (d.crops) {   // what the model actually looked at, after the head was cropped out
-      const fig = (label, c) => el('figure', {},
-        el('img', { src: c.image, alt: `${label} photo cropped to the dog's head` }),
-        el('figcaption', { className: c.head_found ? '' : 'warn' },
-           c.head_found ? `${label}: head found` : `${label}: no head found, whole photo used`));
-      nodes.push(el('div', { className: 'seen' }, fig('Source', d.crops.source),
-        fig('Target', d.crops.target),
-        el('p', {}, 'Each photo is cropped to the dog\'s head before it is compared. ' +
-                     'These are the crops the model saw.')));
-    }
-    nodes.push(el('div', { className: 'grid' }, ...d.matches.map((m) => card(m))));
+    // Essentials first: the verdict and the ranking.
+    const nodes = [verdict, el('div', { className: 'grid' }, ...d.matches.map((m) => card(m)))];
     if (!d.found) {   // show where the target landed even though it missed the top-k
-      nodes.push(el('h2', {}, 'Where your target ranked'));
+      nodes.push(el('h2', { className: 'sec' }, T.whereRanked));
       nodes.push(el('div', { className: 'grid' },
         card({ is_target: true, rank: d.target_rank, score: d.target_score, dog_id: '' }, 'miss')));
     }
     result.replaceChildren(...nodes);
+
+    // Everything about what the model looked at goes to the end of the page.
+    const tech = [];
+    if (d.crops) {   // after the head was cropped out
+      const fig = (label, c) => el('figure', {},
+        el('img', { src: c.image, alt: T.cropAlt(label) }),
+        el('figcaption', { className: c.head_found ? '' : 'warn' },
+           c.head_found ? T.headFound(label) : T.headMissing(label)));
+      tech.push(el('div', { className: 'seen' }, el('span', { className: 'legend' }, T.sawLegend),
+        fig(T.source, d.crops.source), fig(T.target, d.crops.target),
+        el('p', {}, T.cropNote)));
+    }
+    if (d.vectors) tech.push(vectorBox(d));       // photo -> crop -> the vector the model compares
+    details.replaceChildren(...(tech.length ? [el('h2', { className: 'sec' }, T.techTitle), ...tech] : []));
+    setStatus(d.found ? T.doneFound(d.target_rank) : T.doneNotFound(d.k, d.target_rank));
   }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     go.disabled = true;
-    result.replaceChildren(el('p', {}, 'Searching… finding the head in each photo can take a few seconds.'));
+    document.body.classList.add('busy');
+    setStatus(T.searching);
+    details.replaceChildren();
+    result.replaceChildren(el('div', { className: 'progress', role: 'progressbar',
+                                       'aria-label': T.searchingLabel }, el('i')));
+    showResults(true);
     try {
       const res = await fetch('/compare', { method: 'POST', body: new FormData(form) });
       const body = await res.json();
-      if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Request failed');
+      if (!res.ok) throw new Error(typeof body.detail === 'string'
+        ? (T.apiErrors[body.detail] || body.detail) : T.requestFailed);
       render(body);
     } catch (err) {
-      result.replaceChildren(el('p', { className: 'err' }, `Something went wrong: ${err.message}`));
+      details.replaceChildren();
+      result.replaceChildren(el('div', { className: 'banner no' },
+        el('div', { className: 'msg' }, T.wentWrong(err.message))));
+      setStatus(T.error);
     } finally {
       go.disabled = false;
+      document.body.classList.remove('busy');
     }
   });
 </script>

@@ -151,7 +151,8 @@ def test_compare_validates_input(client):
 def test_home_page_is_served_and_wired_to_compare(client):
     r = client.get("/")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert "Source photo" in r.text and "Target photo" in r.text and "/compare" in r.text
+    assert "Foto de origen" in r.text and "Foto objetivo" in r.text and "/compare" in r.text
+    assert '<html lang="es">' in r.text
 
 
 # --- photos of the found dogs -----------------------------------------------------------------
@@ -261,3 +262,43 @@ def test_without_a_cropper_nothing_is_added_to_responses(client):
     assert "crops" not in body
     r = client.post("/search", files={"file": ("q.png", _png((240, 20, 20)), "image/png")}).json()
     assert "head_found" not in r
+
+
+def test_page_loads_nothing_from_the_internet(client):
+    """The Docker image runs offline, so the page must be fully self-contained."""
+    import re
+
+    html = client.get("/").text
+    assert not re.search(r"""(?:src|href|action)\s*=\s*["']\s*(?:https?:)?//""", html)
+    assert not re.search(r"url\(\s*[\"']?\s*(?:https?:)?//", html)
+    assert "@import" not in html and "<link" not in html
+
+
+# --- the embeddings, shown in the page -----------------------------------------------------------
+def test_compare_returns_both_embeddings_and_their_dot_product_is_the_similarity(client):
+    body = _compare(client, (240, 20, 20), (200, 40, 40), k=3).json()
+    src, tgt = body["vectors"]["source"], body["vectors"]["target"]
+    assert len(src) == len(tgt) == 3                      # the fake embedder is 3-dimensional
+    for v in (src, tgt):
+        assert abs(sum(x * x for x in v) ** 0.5 - 1.0) < 1e-3          # unit length
+    dot = sum(a * b for a, b in zip(src, tgt, strict=True))
+    assert abs(dot - body["target_score"]) < 1e-3   # similarity = dot product of the two lists
+
+
+def test_page_has_the_vector_section(client):
+    html = client.get("/").text
+    assert "Lo que ve el modelo: el vector" in html and "vectorBox" in html and "/compare" in html
+
+
+def test_page_can_show_the_complete_vectors(client):
+    html = client.get("/").text
+    assert "números completos" in html and "fullText" in html and "readOnly" in html
+
+
+def test_page_puts_the_ranking_first_and_the_technical_details_last(client):
+    """The essentials are the search and the ranking; what the model sees goes to the end."""
+    html = client.get("/").text
+    assert html.index('id="result"') < html.index('id="details"')           # markup order
+    render = html[html.index("function render(d)"):html.index("form.addEventListener")]
+    assert render.index("result.replaceChildren(...nodes)") < render.index("vectorBox(d)")
+    assert render.index("result.replaceChildren(...nodes)") < render.index("d.crops")

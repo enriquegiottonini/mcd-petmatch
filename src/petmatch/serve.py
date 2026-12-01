@@ -204,6 +204,12 @@ def create_app(
         result = index.rank_with_target(src_emb, tgt_emb, k)
         result["matches"] = with_images(result["matches"])
         body = {**result, "k": k, "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        # The two embeddings themselves (unit length), so the page can show what the model sees.
+        # The cosine similarity in `target_score` is exactly the dot product of these two lists.
+        body["vectors"] = {
+            "source": [round(float(x), 4) for x in src_emb],
+            "target": [round(float(x), 4) for x in tgt_emb],
+        }
         if cropper is not None:  # show what the model actually looked at
             seen = (("source", src_img, src_info), ("target", tgt_img, tgt_info))
             body["crops"] = {
