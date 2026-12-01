@@ -1,4 +1,6 @@
-.PHONY: setup test lint pipeline gate register serve demo drift retrain up
+.PHONY: setup test lint check-data pipeline gate register serve demo drift retrain up
+
+PETFINDER_ZIP ?= data/raw/petfinder-adoption-prediction.zip
 
 setup:
 	uv sync --extra dev --extra ml --extra serve --python 3.12
@@ -9,8 +11,17 @@ test:
 lint:
 	uv run ruff check .
 
+# PetFinder is Kaggle data (account + accepted rules), so it cannot be downloaded for you.
+check-data:
+	@test -f $(PETFINDER_ZIP) || { \
+	  echo "Missing $(PETFINDER_ZIP)"; \
+	  echo "Download petfinder-adoption-prediction.zip from"; \
+	  echo "  https://www.kaggle.com/competitions/petfinder-adoption-prediction"; \
+	  echo "(accept the competition rules first) and place it in data/raw/."; \
+	  exit 1; }
+
 # download -> extract -> validate -> baselines -> train -> embed -> evaluate -> index
-pipeline:
+pipeline: check-data
 	uv run dvc repro
 
 # fail if the evaluated model does not meet the quality gate
