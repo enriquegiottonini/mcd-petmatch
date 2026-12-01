@@ -14,7 +14,18 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu ".[ml,serve]" dvc
 
+# Bake the pretrained backbone into the image so the container never needs internet.
+# Keep BASE_MODEL equal to model.name in params.yaml (tests/test_release.py checks it).
+ARG BASE_MODEL=facebook/dinov2-small
+RUN python -c "import sys; from transformers import AutoImageProcessor, AutoModel; \
+AutoImageProcessor.from_pretrained(sys.argv[1]); AutoModel.from_pretrained(sys.argv[1])" "$BASE_MODEL"
+
 COPY params.yaml dvc.yaml ./
+
+# The released model (see `make release`): the image serves it with no mounts and no training.
+COPY models ./models
+ENV CHECKPOINT_PATH=/app/models/model.pt \
+    GALLERY_PATH=/app/models/gallery.npz
 
 EXPOSE 8000
 CMD ["uvicorn", "petmatch.serve:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,57 @@
+{
+  "model_id": "facebook/dinov2-small@fbfc59a3",
+  "released": "2026-12-01",
+  "code_commit": "94ae1dcc324c7b620550f215a698cc9541727aeb (uncommitted changes)",
+  "base_model": {
+    "name": "facebook/dinov2-small",
+    "license": "Apache-2.0"
+  },
+  "fine_tuning": {
+    "unfrozen_blocks": 2,
+    "emb_dim": null,
+    "epochs": 6,
+    "batch_size": 64,
+    "lr_backbone": 2e-05,
+    "lr_head": 0.001,
+    "weight_decay": 0.0001,
+    "arcface_scale": 30.0,
+    "arcface_margin": 0.3,
+    "warmup_frac": 0.1,
+    "val_frac": 0.1,
+    "p_perturb": 0.6,
+    "seed": 42
+  },
+  "trained_on": {
+    "dataset": "DogFaceNet (Mougeot et al.), identity-disjoint split",
+    "license": "CC-BY-4.0",
+    "source": "https://zenodo.org/records/12578449",
+    "note": "PetFinder (Kaggle) was used only for evaluation, never for training."
+  },
+  "gallery": {
+    "photos": 1329,
+    "dogs": 279,
+    "content": "held-out DogFaceNet test dogs; probe photos are excluded"
+  },
+  "clean_metrics": {
+    "dogfacenet_val": {
+      "recall@1": 0.9813,
+      "recall@5": 0.9919,
+      "recall@10": 0.995,
+      "mAP": 0.9058
+    },
+    "petfinder": {
+      "recall@1": 0.7822,
+      "recall@5": 0.8821,
+      "recall@10": 0.907,
+      "mAP": 0.5928
+    }
+  },
+  "examples": [
+    "dog_1087.jpg",
+    "dog_236.jpg",
+    "dog_25.jpg",
+    "dog_541.jpg",
+    "dog_715.jpg",
+    "dog_83.jpg"
+  ]
+}

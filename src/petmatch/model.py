@@ -9,12 +9,13 @@ Needs the `ml` extra (torch, transformers).
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 
 import numpy as np
 import torch
 from PIL import Image
+
+from petmatch.artifacts import file_digest
 
 
 class EmbeddingNet(torch.nn.Module):
@@ -84,7 +85,7 @@ def embed_images(
 
 
 def checkpoint_digest(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:8]
+    return file_digest(path)
 
 
 def save_checkpoint(path: Path, base: str, net: EmbeddingNet, **extra) -> None:

@@ -22,18 +22,16 @@ services:
     depends_on:
       - mlflow
 
-  # The search API (needs artifacts/model.pt and artifacts/gallery.npz from the pipeline)
+  # The search API. The image already contains the released model and gallery (models/),
+  # so this works straight after `docker compose up`, without running the pipeline.
   api:
     build: .
     ports:
       - "8000:8000"
     environment:
-      GALLERY_PATH: /app/artifacts/gallery.npz
       LOG_DIR: /app/logs
     volumes:
-      - ./artifacts:/app/artifacts:ro
       - ./logs:/app/logs
-      - hf-cache:/opt/hf-cache
 
   # Scrapes the API's /metrics endpoint: http://localhost:9090
   prometheus:
@@ -47,4 +45,3 @@ services:
 
 volumes:
   mlflow-data:
-  hf-cache:

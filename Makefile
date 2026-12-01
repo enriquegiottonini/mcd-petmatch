@@ -1,4 +1,4 @@
-.PHONY: setup test lint check-data pipeline gate register serve demo drift retrain up
+.PHONY: setup test lint check-data pipeline gate register release serve demo drift retrain up
 
 PETFINDER_ZIP ?= data/raw/petfinder-adoption-prediction.zip
 
@@ -31,6 +31,10 @@ gate:
 # store the trained model in the MLflow registry (alias "production" only if the gate passes)
 register:
 	uv run python -m petmatch.register
+
+# publish the trained model in models/ (what the Docker image serves); refuses stale artifacts
+release:
+	uv run python -m petmatch.release
 
 serve:
 	uv run uvicorn petmatch.serve:build_app --factory --port 8000

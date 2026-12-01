@@ -147,7 +147,10 @@ def build_app() -> FastAPI:
     from petmatch.config import load_params
     from petmatch.embed import make_embedder
 
-    embedder = make_embedder(load_params()["model"])
+    model_cfg = load_params()["model"]
+    if os.environ.get("CHECKPOINT_PATH"):  # the Docker image ships the released model
+        model_cfg = {**model_cfg, "checkpoint": os.environ["CHECKPOINT_PATH"]}
+    embedder = make_embedder(model_cfg)
     gallery = Path(os.environ.get("GALLERY_PATH", "artifacts/gallery.npz"))
     # embedder.name includes the checkpoint digest, so a stale gallery is refused
     index = GalleryIndex.load(gallery, expected_model=embedder.name)
