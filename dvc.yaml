@@ -1,0 +1,68 @@
+stages:
+  download:
+    cmd: python -m petmatch.data download
+    deps:
+      - src/petmatch/data.py
+    outs:
+      - data/raw
+
+  extract:
+    cmd: python -m petmatch.data extract
+    deps:
+      - data/raw
+      - src/petmatch/data.py
+    outs:
+      - data/interim/dogfacenet
+
+  report:
+    cmd: python -m petmatch.data report
+    deps:
+      - data/interim/dogfacenet
+      - src/petmatch/data.py
+    metrics:
+      - reports/dataset_report.json:
+          cache: false
+
+  split:
+    cmd: python -m petmatch.splits
+    deps:
+      - data/interim/dogfacenet
+      - src/petmatch/splits.py
+    params:
+      - split
+    outs:
+      - data/processed/split.json
+
+  embed:
+    cmd: python -m petmatch.embed
+    deps:
+      - data/interim/dogfacenet
+      - src/petmatch/embed.py
+    params:
+      - model
+    outs:
+      - artifacts/embeddings.npz
+
+  evaluate:
+    cmd: python -m petmatch.evaluate
+    deps:
+      - artifacts/embeddings.npz
+      - data/processed/split.json
+      - src/petmatch/evaluate.py
+      - src/petmatch/metrics.py
+      - src/petmatch/perturb.py
+    params:
+      - model
+      - eval
+    metrics:
+      - reports/metrics.json:
+          cache: false
+
+  index:
+    cmd: python -m petmatch.index build
+    deps:
+      - artifacts/embeddings.npz
+      - data/processed/split.json
+      - src/petmatch/index.py
+    outs:
+      - artifacts/gallery.npz

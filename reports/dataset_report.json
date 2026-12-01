@@ -1,0 +1,11 @@
+{
+  "n_images": 8363,
+  "n_dogs": 1393,
+  "dogs_with_1_image": 0,
+  "dogs_with_2plus": 1393,
+  "dogs_with_3plus": 1336,
+  "dogs_with_5plus": 1001,
+  "images_per_dog_min": 2,
+  "images_per_dog_median": 5,
+  "images_per_dog_max": 41
+}

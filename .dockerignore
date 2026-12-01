@@ -1,0 +1,9 @@
+.git
+.venv
+data
+artifacts
+mlruns
+references
+__pycache__
+.pytest_cache
+.ruff_cache

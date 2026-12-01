@@ -1,0 +1,37 @@
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.14.1
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:///mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+
+  # Reproduce the whole pipeline: download -> split -> embed -> evaluate -> index
+  pipeline:
+    build: .
+    profiles: ["pipeline"]
+    command: ["sh", "-c", "dvc init -q --no-scm -f && dvc repro"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./reports:/app/reports
+    depends_on:
+      - mlflow
+
+  # The search API (needs artifacts/gallery.npz from the pipeline)
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      GALLERY_PATH: /app/artifacts/gallery.npz
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - hf-cache:/opt/hf-cache
+
+volumes:
+  mlflow-data:
+  hf-cache:
