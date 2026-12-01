@@ -21,6 +21,7 @@ model:
   device: auto         # auto | cpu | mps | cuda
 
 train:
+  petfinder: head         # none | full | head | dog: add PetFinder dogs (whole photos or crops)
   unfrozen_blocks: 2      # fine-tune the last N transformer blocks (+ final layernorm)
   emb_dim: null           # null = use the 768-d pooled feature as is
   epochs: 6
@@ -40,7 +41,7 @@ gate:
   # and do not regress against the pretrained model (reports/metrics_pretrained.json).
   floors:
     dogfacenet_val: {"recall@1": 0.95, mAP: 0.88}
-    petfinder: {"recall@1": 0.75, mAP: 0.55}
+    petfinder_head: {"recall@1": 0.80, mAP: 0.64}
   max_regression: 0.0
 
 index:
@@ -61,7 +62,8 @@ eval:
   # PetFinder is subsampled by dog because the similarity matrix grows with photos squared.
   sets:
     dogfacenet_val: {max_dogs: null}
-    petfinder: {max_dogs: 1000}
+    petfinder: {max_dogs: 1000}                              # whole photos (reference)
+    petfinder_head: {base: petfinder, max_dogs: 1000, crop: head}   # what the app feeds the model
 
 crop:
   model: IDEA-Research/grounding-dino-tiny   # zero-shot detector, text prompted

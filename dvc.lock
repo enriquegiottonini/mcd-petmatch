@@ -64,8 +64,8 @@ stages:
       nfiles: 8363
     - path: src/petmatch/splits.py
       hash: md5
-      md5: d2d6d0b92191c69136b99c226470f8a8
-      size: 2290
+      md5: dcb89857032cc11e12d624c5c7fe591c
+      size: 3772
     params:
       params.yaml:
         split:
@@ -156,6 +156,11 @@ stages:
       md5: 277bcac34b15161f582514e6099e953b.dir
       size: 1612812218
       nfiles: 58312
+    - path: data/interim/petfinder_crops/head
+      hash: md5
+      md5: 87d4a21e6b8f8a361a36c83ea4b31667.dir
+      size: 531785216
+      nfiles: 21045
     - path: data/processed/petfinder_index.json
       hash: md5
       md5: c8093bed4857f4fd5f5a8b706f2cad97
@@ -170,12 +175,12 @@ stages:
       size: 1147
     - path: src/petmatch/evalsets.py
       hash: md5
-      md5: bb94a7c09ac22c672c28552d7b1d93a2
-      size: 1835
+      md5: 28457c2094321891220b5dfac77b9e46
+      size: 3290
     - path: src/petmatch/evaluate.py
       hash: md5
-      md5: 41f971092096030b1e429367c240adbd
-      size: 3275
+      md5: fad2d80769916cdaef9be7432f2086ad
+      size: 3675
     - path: src/petmatch/metrics.py
       hash: md5
       md5: c6a16585bb556932d2c7dfd4af1ab577
@@ -204,11 +209,15 @@ stages:
               max_dogs:
             petfinder:
               max_dogs: 1000
+            petfinder_head:
+              base: petfinder
+              max_dogs: 1000
+              crop: head
     outs:
     - path: reports/metrics_color_hist.json
       hash: md5
-      md5: f275a1631d9318ce8471df9adb614f74
-      size: 3047
+      md5: f3ea7a7e3f31ea15114a113b45982e5b
+      size: 4547
   baseline_pretrained:
     cmd: python -m petmatch.evaluate --checkpoint none --out 
       reports/metrics_pretrained.json
@@ -223,6 +232,11 @@ stages:
       md5: 277bcac34b15161f582514e6099e953b.dir
       size: 1612812218
       nfiles: 58312
+    - path: data/interim/petfinder_crops/head
+      hash: md5
+      md5: 87d4a21e6b8f8a361a36c83ea4b31667.dir
+      size: 531785216
+      nfiles: 21045
     - path: data/processed/petfinder_index.json
       hash: md5
       md5: c8093bed4857f4fd5f5a8b706f2cad97
@@ -237,20 +251,20 @@ stages:
       size: 4227
     - path: src/petmatch/evalsets.py
       hash: md5
-      md5: bb94a7c09ac22c672c28552d7b1d93a2
-      size: 1835
+      md5: 28457c2094321891220b5dfac77b9e46
+      size: 3290
     - path: src/petmatch/evaluate.py
       hash: md5
-      md5: 41f971092096030b1e429367c240adbd
-      size: 3275
+      md5: fad2d80769916cdaef9be7432f2086ad
+      size: 3675
     - path: src/petmatch/metrics.py
       hash: md5
       md5: c6a16585bb556932d2c7dfd4af1ab577
       size: 2050
     - path: src/petmatch/model.py
       hash: md5
-      md5: bab7a208464af3b31cedceafccdb7f19
-      size: 3842
+      md5: b7fcc4aca44ffb3f228985a6fe2cc167
+      size: 3833
     - path: src/petmatch/perturb.py
       hash: md5
       md5: 69b449b0ad13adf44cce907d83ca9f5b
@@ -275,12 +289,16 @@ stages:
               max_dogs:
             petfinder:
               max_dogs: 1000
+            petfinder_head:
+              base: petfinder
+              max_dogs: 1000
+              crop: head
         model.name: facebook/dinov2-small
     outs:
     - path: reports/metrics_pretrained.json
       hash: md5
-      md5: 6e9e2db5f3998359ebd56e16f5254790
-      size: 3018
+      md5: 940143e809168c64f87cb2003d368552
+      size: 4501
   train:
     cmd: python -m petmatch.train
     deps:
@@ -289,32 +307,46 @@ stages:
       md5: 8eeb3dd4fc52268169e217096b6f84c1.dir
       size: 75662643
       nfiles: 8363
+    - path: data/interim/petfinder_crops/head
+      hash: md5
+      md5: 87d4a21e6b8f8a361a36c83ea4b31667.dir
+      size: 531785216
+      nfiles: 21045
+    - path: data/processed/petfinder_split.json
+      hash: md5
+      md5: 97b042aef23900776469f5dddb0fdd32
+      size: 62547
     - path: data/processed/split.json
       hash: md5
       md5: 90e4113d0aa979842292a0006777cc70
       size: 10077
+    - path: src/petmatch/datasets.py
+      hash: md5
+      md5: b594b9cb2839eaa6ab3696294b24552f
+      size: 2819
     - path: src/petmatch/model.py
       hash: md5
-      md5: bab7a208464af3b31cedceafccdb7f19
-      size: 3842
+      md5: b7fcc4aca44ffb3f228985a6fe2cc167
+      size: 3833
     - path: src/petmatch/perturb.py
       hash: md5
       md5: 69b449b0ad13adf44cce907d83ca9f5b
       size: 2384
     - path: src/petmatch/splits.py
       hash: md5
-      md5: d2d6d0b92191c69136b99c226470f8a8
-      size: 2290
+      md5: dcb89857032cc11e12d624c5c7fe591c
+      size: 3772
     - path: src/petmatch/train.py
       hash: md5
-      md5: b960c989755562d8211a41f74a8921ae
-      size: 8631
+      md5: 432cd9e631dab23699b7c7f829001f25
+      size: 9275
     params:
       params.yaml:
         model.device: auto
         model.name: facebook/dinov2-small
         split.seed: 42
         train:
+          petfinder: head
           unfrozen_blocks: 2
           emb_dim:
           epochs: 6
@@ -331,18 +363,18 @@ stages:
     outs:
     - path: artifacts/model.pt
       hash: md5
-      md5: d4fd08ecbef3bff99630dc9039588007
+      md5: 765335e4ad2c2b0aa8a393706e5f09d0
       size: 14215129
     - path: reports/train_metrics.json
       hash: md5
-      md5: 0f83bcb85b76dfbda8c1dcb7bfbe5d67
-      size: 1009
+      md5: 91a5c331e3dee3919807e80af65d0ae6
+      size: 2849
   embed:
     cmd: python -m petmatch.embed
     deps:
     - path: artifacts/model.pt
       hash: md5
-      md5: d4fd08ecbef3bff99630dc9039588007
+      md5: 765335e4ad2c2b0aa8a393706e5f09d0
       size: 14215129
     - path: data/interim/dogfacenet
       hash: md5
@@ -355,8 +387,8 @@ stages:
       size: 4227
     - path: src/petmatch/model.py
       hash: md5
-      md5: bab7a208464af3b31cedceafccdb7f19
-      size: 3842
+      md5: b7fcc4aca44ffb3f228985a6fe2cc167
+      size: 3833
     params:
       params.yaml:
         model:
@@ -367,14 +399,14 @@ stages:
     outs:
     - path: artifacts/embeddings.npz
       hash: md5
-      md5: bb9f2255c73229e05b4d4e2194d3afdb
-      size: 23938968
+      md5: 05b409d7ebfd2c53573ea9db55a95f10
+      size: 23920892
   evaluate:
     cmd: python -m petmatch.evaluate --out reports/metrics.json
     deps:
     - path: artifacts/model.pt
       hash: md5
-      md5: d4fd08ecbef3bff99630dc9039588007
+      md5: 765335e4ad2c2b0aa8a393706e5f09d0
       size: 14215129
     - path: data/interim/dogfacenet
       hash: md5
@@ -386,6 +418,11 @@ stages:
       md5: 277bcac34b15161f582514e6099e953b.dir
       size: 1612812218
       nfiles: 58312
+    - path: data/interim/petfinder_crops/head
+      hash: md5
+      md5: 87d4a21e6b8f8a361a36c83ea4b31667.dir
+      size: 531785216
+      nfiles: 21045
     - path: data/processed/petfinder_index.json
       hash: md5
       md5: c8093bed4857f4fd5f5a8b706f2cad97
@@ -400,20 +437,20 @@ stages:
       size: 4227
     - path: src/petmatch/evalsets.py
       hash: md5
-      md5: bb94a7c09ac22c672c28552d7b1d93a2
-      size: 1835
+      md5: 28457c2094321891220b5dfac77b9e46
+      size: 3290
     - path: src/petmatch/evaluate.py
       hash: md5
-      md5: 41f971092096030b1e429367c240adbd
-      size: 3275
+      md5: fad2d80769916cdaef9be7432f2086ad
+      size: 3675
     - path: src/petmatch/metrics.py
       hash: md5
       md5: c6a16585bb556932d2c7dfd4af1ab577
       size: 2050
     - path: src/petmatch/model.py
       hash: md5
-      md5: bab7a208464af3b31cedceafccdb7f19
-      size: 3842
+      md5: b7fcc4aca44ffb3f228985a6fe2cc167
+      size: 3833
     - path: src/petmatch/perturb.py
       hash: md5
       md5: 69b449b0ad13adf44cce907d83ca9f5b
@@ -438,6 +475,10 @@ stages:
               max_dogs:
             petfinder:
               max_dogs: 1000
+            petfinder_head:
+              base: petfinder
+              max_dogs: 1000
+              crop: head
         model:
           name: facebook/dinov2-small
           checkpoint: artifacts/model.pt
@@ -446,23 +487,23 @@ stages:
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 0c86f4db67f0795d65cb263b0dad867f
-      size: 3035
+      md5: daae91dd21af5b0744dc5f578c0c1eac
+      size: 4517
   index:
     cmd: python -m petmatch.index build
     deps:
     - path: artifacts/embeddings.npz
       hash: md5
-      md5: bb9f2255c73229e05b4d4e2194d3afdb
-      size: 23938968
+      md5: 05b409d7ebfd2c53573ea9db55a95f10
+      size: 23920892
     - path: data/processed/split.json
       hash: md5
       md5: 90e4113d0aa979842292a0006777cc70
       size: 10077
     - path: src/petmatch/index.py
       hash: md5
-      md5: 30e771717b7a7b85de60b80ff3b99257
-      size: 5592
+      md5: bcace47d70a07b0ad6f4e26488f75a1c
+      size: 7137
     params:
       params.yaml:
         index:
@@ -470,13 +511,84 @@ stages:
     outs:
     - path: artifacts/gallery.npz
       hash: md5
-      md5: a41e538292f3d9ce4141085a79f8e262
-      size: 3806049
+      md5: da77fb25ea11c4345b9ebd8806b52ce4
+      size: 3802967
     - path: artifacts/probes.json
       hash: md5
       md5: 41266762dfb7eebc34bf440393a29041
       size: 10301
     - path: artifacts/reference_scores.npy
       hash: md5
-      md5: 6a64fbe84bf8fb0415e8e564527930f6
+      md5: b784a80ac822ab62e80615ff3f8097a5
       size: 5444
+  petfinder_split:
+    cmd: python -m petmatch.splits petfinder
+    deps:
+    - path: data/processed/petfinder_index.json
+      hash: md5
+      md5: c8093bed4857f4fd5f5a8b706f2cad97
+      size: 948384
+    - path: src/petmatch/evalsets.py
+      hash: md5
+      md5: 28457c2094321891220b5dfac77b9e46
+      size: 3290
+    - path: src/petmatch/splits.py
+      hash: md5
+      md5: dcb89857032cc11e12d624c5c7fe591c
+      size: 3772
+    params:
+      params.yaml:
+        eval:
+          ks:
+          - 1
+          - 5
+          - 10
+          perturbations:
+          - low_light
+          - bright
+          - noise
+          - blur
+          - rotate
+          - jpeg
+          seed: 42
+          sets:
+            dogfacenet_val:
+              max_dogs:
+            petfinder:
+              max_dogs: 1000
+            petfinder_head:
+              base: petfinder
+              max_dogs: 1000
+              crop: head
+        split.seed: 42
+        train.val_frac: 0.1
+    outs:
+    - path: data/processed/petfinder_split.json
+      hash: md5
+      md5: 97b042aef23900776469f5dddb0fdd32
+      size: 62547
+  crop:
+    cmd: python -m petmatch.crop --target head --apply
+    deps:
+    - path: boxes/petfinder_head.json
+      hash: md5
+      md5: 2b12a27f891c5a63b10b311b4b19a90a
+      size: 2554096
+    - path: data/interim/petfinder
+      hash: md5
+      md5: 277bcac34b15161f582514e6099e953b.dir
+      size: 1612812218
+      nfiles: 58312
+    - path: src/petmatch/crop.py
+      hash: md5
+      md5: 5f439a80428df3b53dfc0231b0742408
+      size: 8159
+    params:
+      params.yaml:
+        crop.margin: 0.15
+    outs:
+    - path: data/interim/petfinder_crops/head
+      hash: md5
+      md5: 87d4a21e6b8f8a361a36c83ea4b31667.dir
+      size: 531785216
+      nfiles: 21045

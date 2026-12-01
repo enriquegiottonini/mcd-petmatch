@@ -1,0 +1,14 @@
+{
+  "model": "facebook/dinov2-small@fbfc59a3",
+  "sets": {
+    "petfinder_head": {
+      "clean": {
+        "n_queries": 4536,
+        "recall@1": 0.7857142857142857,
+        "recall@5": 0.878968253968254,
+        "recall@10": 0.9065255731922398,
+        "mAP": 0.6048676475376558
+      }
+    }
+  }
+}

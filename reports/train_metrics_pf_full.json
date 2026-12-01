@@ -1,0 +1,140 @@
+{
+  "best_epoch": 6,
+  "best_val_mAP": 0.8492,
+  "pretrained_val_mAP": 0.7482,
+  "history": [
+    {
+      "epoch": 0,
+      "train_loss": null,
+      "recall@1": 0.8766,
+      "recall@5": 0.9359,
+      "mAP": 0.7482,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9303,
+          "recall@5": 0.9773,
+          "mAP": 0.8412
+        },
+        "petfinder": {
+          "recall@1": 0.823,
+          "recall@5": 0.8945,
+          "mAP": 0.6552
+        }
+      }
+    },
+    {
+      "epoch": 1,
+      "train_loss": 14.2439,
+      "recall@1": 0.9163,
+      "recall@5": 0.9577,
+      "mAP": 0.8175,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9611,
+          "recall@5": 0.9838,
+          "mAP": 0.8952
+        },
+        "petfinder": {
+          "recall@1": 0.8715,
+          "recall@5": 0.9315,
+          "mAP": 0.7397
+        }
+      }
+    },
+    {
+      "epoch": 2,
+      "train_loss": 6.4083,
+      "recall@1": 0.9239,
+      "recall@5": 0.9595,
+      "mAP": 0.8327,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9562,
+          "recall@5": 0.9773,
+          "mAP": 0.9033
+        },
+        "petfinder": {
+          "recall@1": 0.8915,
+          "recall@5": 0.9418,
+          "mAP": 0.762
+        }
+      }
+    },
+    {
+      "epoch": 3,
+      "train_loss": 3.2019,
+      "recall@1": 0.928,
+      "recall@5": 0.9653,
+      "mAP": 0.843,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9595,
+          "recall@5": 0.987,
+          "mAP": 0.912
+        },
+        "petfinder": {
+          "recall@1": 0.8964,
+          "recall@5": 0.9436,
+          "mAP": 0.7739
+        }
+      }
+    },
+    {
+      "epoch": 4,
+      "train_loss": 2.0101,
+      "recall@1": 0.9305,
+      "recall@5": 0.9653,
+      "mAP": 0.8476,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9611,
+          "recall@5": 0.987,
+          "mAP": 0.9135
+        },
+        "petfinder": {
+          "recall@1": 0.9,
+          "recall@5": 0.9436,
+          "mAP": 0.7816
+        }
+      }
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.4759,
+      "recall@1": 0.9294,
+      "recall@5": 0.9674,
+      "mAP": 0.8488,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9595,
+          "recall@5": 0.987,
+          "mAP": 0.9149
+        },
+        "petfinder": {
+          "recall@1": 0.8994,
+          "recall@5": 0.9479,
+          "mAP": 0.7826
+        }
+      }
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.25,
+      "recall@1": 0.9292,
+      "recall@5": 0.9677,
+      "mAP": 0.8492,
+      "per_set": {
+        "dogfacenet": {
+          "recall@1": 0.9595,
+          "recall@5": 0.987,
+          "mAP": 0.9154
+        },
+        "petfinder": {
+          "recall@1": 0.8988,
+          "recall@5": 0.9485,
+          "mAP": 0.783
+        }
+      }
+    }
+  ]
+}

@@ -35,6 +35,7 @@ def paths(params: dict) -> dict[str, Path]:
         "petfinder_zip": d / "raw" / params["petfinder"]["zip_name"],
         "petfinder": d / "interim" / "petfinder",
         "crops": d / "interim" / "petfinder_crops",
+        "boxes": ROOT / "boxes",
         "processed": d / "processed",
         "artifacts": ROOT / params["data"]["artifacts_dir"],
         "reports": ROOT / params["data"]["reports_dir"],

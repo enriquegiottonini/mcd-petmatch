@@ -20,11 +20,10 @@ import torch.nn.functional as F
 from PIL import Image, ImageOps
 
 from petmatch import perturb
-from petmatch.config import ROOT, load_params, paths
-from petmatch.data import list_images
+from petmatch.config import ROOT, load_params
+from petmatch.datasets import PETFINDER_MODES, training_records
 from petmatch.metrics import retrieval_metrics
 from petmatch.model import EmbeddingNet, embed_images, pick_device, save_checkpoint
-from petmatch.splits import split_val
 
 
 class ArcFace(torch.nn.Module):
@@ -71,7 +70,10 @@ def lr_lambda(total_steps: int, warmup_frac: float):
     return f
 
 
-def run(params: dict, epochs: int | None, max_steps: int | None, out, metrics_out) -> dict:
+def run(
+    params: dict, epochs: int | None, max_steps: int | None, out, metrics_out,
+    petfinder: str | None = None,
+) -> dict:
     from transformers import AutoImageProcessor, AutoModel
 
     t, m = params["train"], params["model"]
@@ -80,22 +82,21 @@ def run(params: dict, epochs: int | None, max_steps: int | None, out, metrics_ou
     rng = np.random.default_rng(t["seed"])
     device = pick_device(m["device"])
 
-    p = paths(params)
-    files, labels = list_images(p["interim"])
-    labels = np.asarray(labels)
-    split = json.loads((p["processed"] / "split.json").read_text())
-    train_ids, val_ids = split_val(split["train"], t["val_frac"], t["seed"])
-    tr_idx = np.flatnonzero(np.isin(labels, train_ids))
-    va_idx = np.flatnonzero(np.isin(labels, val_ids))
-    class_of = {d: i for i, d in enumerate(train_ids)}
-    y_all = np.array([class_of.get(lab, -1) for lab in labels])
-    print(f"device={device} train: {len(tr_idx)} photos / {len(train_ids)} dogs; "
-          f"val: {len(va_idx)} photos / {len(val_ids)} dogs", flush=True)
+    petfinder = petfinder or t.get("petfinder", "none")
+    rec = training_records(params, petfinder)
+    files, keys = rec["train"]
+    class_of = {k: i for i, k in enumerate(sorted(set(keys)))}
+    y_all = np.array([class_of[k] for k in keys])
+    tr_idx = np.arange(len(files))
+    n_val_dogs = sum(len(set(map(str, ls))) for _, ls in rec["val"].values())
+    print(f"device={device} petfinder={petfinder} train: {len(files)} photos / "
+          f"{len(class_of)} dogs; val: "
+          + ", ".join(f"{n} {len(fs)} photos" for n, (fs, _) in rec["val"].items()), flush=True)
 
     processor = AutoImageProcessor.from_pretrained(m["name"])
     net = EmbeddingNet(AutoModel.from_pretrained(m["name"]), t["unfrozen_blocks"], t["emb_dim"])
     net = net.to(device)
-    arc = ArcFace(net.out_dim, len(train_ids), t["arcface_scale"], t["arcface_margin"]).to(device)
+    arc = ArcFace(net.out_dim, len(class_of), t["arcface_scale"], t["arcface_margin"]).to(device)
 
     backbone_params = [
         q for n, q in net.named_parameters() if q.requires_grad and n.startswith("backbone")
@@ -115,13 +116,21 @@ def run(params: dict, epochs: int | None, max_steps: int | None, out, metrics_ou
     total_steps = epochs * steps_per_epoch
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda(total_steps, t["warmup_frac"]))
 
-    val_imgs = [Image.open(files[i]).convert("RGB") for i in va_idx]
-    val_labels = labels[va_idx]
+    val_data = {
+        name: ([Image.open(f).convert("RGB") for f in fs], np.asarray(ls).astype(str))
+        for name, (fs, ls) in rec["val"].items()
+    }
 
     def validate() -> dict:
-        emb = embed_images(net, processor, device, val_imgs, 64)
-        r = retrieval_metrics(emb, val_labels, emb, val_labels, ks=(1, 5), exclude_self=True)
-        return {k: round(v, 4) for k, v in r.items() if k != "n_queries"}
+        """Retrieval metrics per validation set; headline numbers are their mean."""
+        per_set = {}
+        for name, (imgs, lab) in val_data.items():
+            emb = embed_images(net, processor, device, imgs, 64)
+            r = retrieval_metrics(emb, lab, emb, lab, ks=(1, 5), exclude_self=True)
+            per_set[name] = {k: round(v, 4) for k, v in r.items() if k != "n_queries"}
+        mean = {k: round(float(np.mean([m[k] for m in per_set.values()])), 4)
+                for k in next(iter(per_set.values()))}
+        return {**mean, "per_set": per_set} if len(per_set) > 1 else mean
 
     try:
         import mlflow
@@ -134,7 +143,8 @@ def run(params: dict, epochs: int | None, max_steps: int | None, out, metrics_ou
     with run_ctx:
         if mlflow:
             mlflow.log_params({**{f"train.{k}": v for k, v in t.items()}, "model": m["name"],
-                               "train_photos": len(tr_idx), "val_dogs": len(val_ids)})
+                               "train.petfinder": petfinder, "train_photos": len(tr_idx),
+                               "train_dogs": len(class_of), "val_dogs": n_val_dogs})
         # epoch 0 = the pretrained model: the reference every epoch must beat
         history = [{"epoch": 0, "train_loss": None, **validate()}]
         best_map = history[0]["mAP"]
@@ -197,10 +207,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int)
     ap.add_argument("--max-steps", type=int, help="cap steps per epoch (smoke tests)")
+    ap.add_argument("--petfinder", choices=PETFINDER_MODES,
+                    help="override train.petfinder: none | full | head | dog")
     ap.add_argument("--out", default="artifacts/model.pt")
     ap.add_argument("--metrics-out", default="reports/train_metrics.json")
     args = ap.parse_args()
-    run(load_params(), args.epochs, args.max_steps, ROOT / args.out, ROOT / args.metrics_out)
+    run(load_params(), args.epochs, args.max_steps, ROOT / args.out, ROOT / args.metrics_out,
+        args.petfinder)
 
 
 if __name__ == "__main__":

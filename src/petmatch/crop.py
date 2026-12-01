@@ -162,14 +162,37 @@ def run(
     return stats
 
 
+def apply_boxes(params: dict, target: str) -> dict:
+    """Write cropped copies of every PetFinder photo from the stored boxes (no GPU needed)."""
+    p = paths(params)
+    boxes = json.loads((p["boxes"] / f"petfinder_{target}.json").read_text())
+    margin = params["crop"]["margin"]
+    n_found = 0
+    for rel, rec in boxes.items():
+        hit = (tuple(rec["box"]), rec["score"]) if rec["found"] else None
+        cropped, info = crop_image(Image.open(p["petfinder"] / rel).convert("RGB"), None,
+                                   margin, hit=hit)
+        dest = p["crops"] / target / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        cropped.save(dest, quality=95)
+        n_found += info["found"]
+    print(f"cropped {len(boxes)} photos ({n_found} with a detection) -> {p['crops'] / target}")
+    return {"n_photos": len(boxes), "n_found": n_found}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--apply", action="store_true",
+                    help="crop every PetFinder photo from boxes/petfinder_<target>.json")
     ap.add_argument("--target", choices=["head", "dog"], required=True)
     ap.add_argument("--limit", type=int, help="only the first N images (quick looks)")
     ap.add_argument("--first-dogs", type=int, help="trial: only all photos of the first N dogs")
     ap.add_argument("--out", help="output folder (default: data/interim/petfinder_crops/<target>)")
     args = ap.parse_args()
     params = load_params()
+    if args.apply:
+        apply_boxes(params, args.target)
+        return
     out = Path(args.out) if args.out else None
     stats = run(params, args.target, args.limit, out, args.first_dogs)
     if not args.limit:  # quick looks leave no tracked report

@@ -47,6 +47,41 @@ def split_val(
     return train, val
 
 
+def petfinder_split(
+    labels: list[str], test_ids: list[str], val_frac: float, seed: int
+) -> dict[str, list[str]]:
+    """Identity-disjoint train / val / test over PetFinder dogs.
+
+    `test_ids` is fixed by the caller (the 1,000-dog sample every earlier result was scored on,
+    so numbers stay comparable). The remaining dogs are split into train and a validation set
+    used for model selection.
+    """
+    all_ids = sorted(set(labels))
+    test = sorted(set(test_ids) & set(all_ids))
+    rest = [d for d in all_ids if d not in set(test)]
+    train, val = split_val(rest, val_frac, seed)
+    return {"train": train, "val": val, "test": test}
+
+
+def petfinder_main() -> None:
+    from petmatch.evalsets import load_eval_sets
+
+    params = load_params()
+    p = paths(params)
+    index = json.loads((p["processed"] / "petfinder_index.json").read_text())
+    _, test_labels = load_eval_sets(params, names=["petfinder"])["petfinder"]
+    split = petfinder_split(
+        index["labels"],
+        sorted(set(test_labels)),
+        params["train"]["val_frac"],
+        params["split"]["seed"],
+    )
+    for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert not set(split[a]) & set(split[b]), f"identity leakage between {a} and {b}"
+    (p["processed"] / "petfinder_split.json").write_text(json.dumps(split))
+    print({k: len(v) for k, v in split.items()})
+
+
 def main() -> None:
     params = load_params()
     p = paths(params)
@@ -60,6 +95,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        sys.exit("usage: python -m petmatch.splits")
-    main()
+    if sys.argv[1:] == ["petfinder"]:
+        petfinder_main()
+    elif not sys.argv[1:]:
+        main()
+    else:
+        sys.exit("usage: python -m petmatch.splits [petfinder]")

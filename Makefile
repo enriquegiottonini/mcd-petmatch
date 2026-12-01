@@ -1,4 +1,4 @@
-.PHONY: setup test lint check-data pipeline gate register release serve demo drift retrain up
+.PHONY: setup test lint check-data detect pipeline gate register release serve demo drift retrain up
 
 PETFINDER_ZIP ?= data/raw/petfinder-adoption-prediction.zip
 
@@ -19,6 +19,12 @@ check-data:
 	  echo "  https://www.kaggle.com/competitions/petfinder-adoption-prediction"; \
 	  echo "(accept the competition rules first) and place it in data/raw/."; \
 	  exit 1; }
+
+# Find the dog's head in every PetFinder photo (slow: ~1 s/photo on a laptop GPU; the Yuca job
+# array in slurm/detect.slurm does it in about an hour). Commits boxes/petfinder_head.json.
+detect:
+	uv run python -m petmatch.detect run --target head
+	uv run python -m petmatch.detect merge --target head
 
 # download -> extract -> validate -> baselines -> train -> embed -> evaluate -> index
 pipeline: check-data

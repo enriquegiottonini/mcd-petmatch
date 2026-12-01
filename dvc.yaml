@@ -51,6 +51,34 @@ stages:
           cache: false
       - data/processed/petfinder_index.json
 
+  petfinder_split:
+    cmd: python -m petmatch.splits petfinder
+    deps:
+      - data/processed/petfinder_index.json
+      - src/petmatch/splits.py
+      - src/petmatch/evalsets.py
+    params:
+      - eval
+      - split.seed
+      - train.val_frac
+    outs:
+      - data/processed/petfinder_split.json
+
+  # Detection is the slow, GPU-hungry step, so its result is committed instead of recomputed:
+  # boxes/petfinder_head.json comes from `make detect` (laptop) or the Yuca job array
+  # (slurm/detect.slurm). Applying the boxes is cheap and runs here.
+  crop:
+    cmd: python -m petmatch.crop --target head --apply
+    deps:
+      - boxes/petfinder_head.json
+      - data/interim/petfinder
+      - src/petmatch/crop.py
+    params:
+      - crop.margin
+    outs:
+      - data/interim/petfinder_crops/head:
+          cache: false
+
   validate:
     cmd: python -m petmatch.validate
     deps:
@@ -69,6 +97,7 @@ stages:
   baseline_color:
     cmd: python -m petmatch.evaluate --model color-hist --out reports/metrics_color_hist.json
     deps:
+      - data/interim/petfinder_crops/head
       - data/interim/dogfacenet
       - data/interim/petfinder
       - data/processed/split.json
@@ -87,6 +116,7 @@ stages:
   baseline_pretrained:
     cmd: python -m petmatch.evaluate --checkpoint none --out reports/metrics_pretrained.json
     deps:
+      - data/interim/petfinder_crops/head
       - data/interim/dogfacenet
       - data/interim/petfinder
       - data/processed/split.json
@@ -107,6 +137,9 @@ stages:
   train:
     cmd: python -m petmatch.train
     deps:
+      - data/processed/petfinder_split.json
+      - data/interim/petfinder_crops/head
+      - src/petmatch/datasets.py
       - data/interim/dogfacenet
       - data/processed/split.json
       - src/petmatch/train.py
@@ -139,6 +172,7 @@ stages:
   evaluate:
     cmd: python -m petmatch.evaluate --out reports/metrics.json
     deps:
+      - data/interim/petfinder_crops/head
       - artifacts/model.pt
       - src/petmatch/model.py
       - data/interim/dogfacenet
