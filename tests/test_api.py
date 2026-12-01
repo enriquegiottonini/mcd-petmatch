@@ -196,3 +196,68 @@ def test_without_a_photo_folder_results_simply_have_no_links(client):
     body = _compare(client, (240, 20, 20), (240, 20, 20), k=3).json()
     assert all(m["image_url"] is None for m in body["matches"])
     assert client.get("/gallery-images/anything.jpg").status_code == 404
+
+
+# --- head cropper in front of the model ---------------------------------------------------------
+class GreenCropper:
+    """Pretend the detector always 'crops' to a green patch, so the embedding visibly comes from
+    the crop and not from the uploaded photo. Records how often it was asked."""
+
+    def __init__(self, found=True):
+        self.found, self.calls = found, 0
+
+    def crop(self, img):
+        self.calls += 1
+        return Image.new("RGB", (16, 16), (10, 250, 10)), {"found": self.found}
+
+
+@pytest.fixture()
+def crop_client():
+    emb = FakeEmbedder()
+    idx = GalleryIndex(dim=3, model_name="fake")
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (250, 10, 10))]), ["red-dog"])
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (10, 250, 10))]), ["green-dog"])
+    cropper = GreenCropper()
+    return TestClient(create_app(emb, idx, cropper=cropper)), cropper
+
+
+def test_search_embeds_the_cropped_photo_not_the_upload(crop_client):
+    client, cropper = crop_client
+    r = client.post("/search", files={"file": ("q.png", _png((240, 20, 20)), "image/png")}).json()
+    assert r["matches"][0]["dog_id"] == "green-dog"    # a red upload, searched as its green crop
+    assert r["head_found"] is True and cropper.calls == 1
+
+
+def test_compare_crops_both_photos_and_returns_what_the_model_saw(crop_client):
+    client, cropper = crop_client
+    body = _compare(client, (240, 20, 20), (10, 10, 250), k=3).json()
+    assert cropper.calls == 2
+    # both photos become the same green crop, so the target ties with the green gallery dog
+    assert body["found"] and body["target_rank"] <= 2
+    for who in ("source", "target"):
+        assert body["crops"][who]["head_found"] is True
+        assert body["crops"][who]["image"].startswith("data:image/jpeg;base64,")
+
+
+def test_missing_head_is_reported_and_counted():
+    emb = FakeEmbedder()
+    idx = GalleryIndex(dim=3, model_name="fake")
+    idx.add(emb.embed([Image.new("RGB", (4, 4), (250, 10, 10))]), ["red-dog"])
+    client = TestClient(create_app(emb, idx, cropper=GreenCropper(found=False)))
+    body = _compare(client, (240, 20, 20), (240, 20, 20)).json()
+    assert body["crops"]["source"]["head_found"] is False
+    assert "petmatch_head_not_found_total 2.0" in client.get("/metrics").text
+
+
+def test_gallery_additions_are_cropped_too(crop_client):
+    client, cropper = crop_client
+    client.post("/gallery", files={"file": ("g.png", _png((250, 0, 0)), "image/png")},
+                data={"dog_id": "new-dog"})
+    assert cropper.calls == 1 and client.get("/health").json()["gallery_photos"] == 3
+
+
+def test_without_a_cropper_nothing_is_added_to_responses(client):
+    body = _compare(client, (240, 20, 20), (240, 20, 20)).json()
+    assert "crops" not in body
+    r = client.post("/search", files={"file": ("q.png", _png((240, 20, 20)), "image/png")}).json()
+    assert "head_found" not in r

@@ -72,6 +72,38 @@ def copy_gallery_images(root: Path, out: Path) -> int:
     return len(sources)
 
 
+def trained_on(params: dict) -> list[dict]:
+    """The datasets the checkpoint was trained on, with their licences."""
+    datasets = [{
+        "dataset": "DogFaceNet (Mougeot et al.), identity-disjoint split",
+        "license": "CC-BY-4.0",
+        "source": "https://zenodo.org/records/12578449",
+    }]
+    mode = params["train"].get("petfinder", "none")
+    if mode != "none":
+        datasets.append({
+            "dataset": "PetFinder.my Adoption Prediction (Kaggle), single-dog listings, "
+                       "identity-disjoint train / validation / test split",
+            "license": "Kaggle competition data, used under its rules (checked by the author)",
+            "source": "https://www.kaggle.com/competitions/petfinder-adoption-prediction",
+            "photos": {"head": "cropped to the dog's head", "full": "whole photos"}.get(mode, mode),
+            "note": "The 1,000 test dogs were never used for training or model selection.",
+        })
+    return datasets
+
+
+def preprocessing(params: dict) -> dict:
+    """What every query photo goes through before the model sees it."""
+    if params["train"].get("petfinder", "none") != "head":
+        return {"crop": None}
+    c = params["crop"]
+    return {"crop": {
+        "detector": c["model"], "detector_license": "Apache-2.0",
+        "prompt": c["prompts"]["head"], "margin": c["margin"], "threshold": c["threshold"],
+        "if_nothing_found": "the whole photo is used",
+    }}
+
+
 def git_commit(root: Path) -> str:
     try:
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
@@ -102,12 +134,8 @@ def release(root: Path, params: dict) -> Path:
         "code_commit": git_commit(root),
         "base_model": {"name": params["model"]["name"], "license": "Apache-2.0"},
         "fine_tuning": params["train"],
-        "trained_on": {
-            "dataset": "DogFaceNet (Mougeot et al.), identity-disjoint split",
-            "license": "CC-BY-4.0",
-            "source": "https://zenodo.org/records/12578449",
-            "note": "PetFinder (Kaggle) was used only for evaluation, never for training.",
-        },
+        "trained_on": trained_on(params),
+        "preprocessing": preprocessing(params),
         "gallery": {
             "photos": len(gallery["dog_ids"]),
             "dogs": len(set(gallery["dog_ids"].tolist())),

@@ -49,8 +49,10 @@ def _project(tmp_path, *, gallery_model=None, metrics_model=None, recall=0.95):
 PARAMS = {
     "gate": GATE,
     "model": {"name": "base/model"},
-    "train": {"epochs": 1},
+    "train": {"epochs": 1, "petfinder": "head"},
     "eval": {"seed": 1},
+    "crop": {"model": "det/model", "prompts": {"head": "a dog head."}, "margin": 0.15,
+             "threshold": 0.3},
 }
 
 
@@ -60,7 +62,10 @@ def test_consistent_artifacts_are_releasable_and_get_provenance(tmp_path):
     out = release(tmp_path, PARAMS)
     prov = json.loads((out / "provenance.json").read_text())
     assert prov["model_id"] == model_id
-    assert prov["trained_on"]["license"] == "CC-BY-4.0"
+    names = [d["dataset"] for d in prov["trained_on"]]
+    assert len(names) == 2 and "DogFaceNet" in names[0] and "PetFinder" in names[1]
+    assert prov["trained_on"][0]["license"] == "CC-BY-4.0"
+    assert prov["preprocessing"]["crop"]["detector"] == "det/model"
     assert prov["gallery"]["photos"] == 2 and prov["gallery"]["dogs"] == 2
     assert "probe photos are excluded" in prov["gallery"]["content"]
     assert (out / "model.pt").read_bytes() == b"checkpoint-bytes"
@@ -118,3 +123,19 @@ def test_dockerfile_bakes_the_same_base_model_as_params():
     text = (ROOT / "Dockerfile").read_text()
     baked = re.search(r"ARG BASE_MODEL=(\S+)", text).group(1)
     assert baked == load_params()["model"]["name"]
+
+
+def test_dockerfile_bakes_the_same_head_detector_as_params():
+    text = (ROOT / "Dockerfile").read_text()
+    baked = re.search(r"ARG CROP_MODEL=(\S+)", text).group(1)
+    assert baked == load_params()["crop"]["model"]
+
+
+def test_provenance_says_so_when_petfinder_was_not_used_for_training():
+    from petmatch.release import preprocessing, trained_on
+
+    params = {**PARAMS, "train": {"petfinder": "none"}}
+    assert [d["dataset"][:10] for d in trained_on(params)] == ["DogFaceNet"]
+    assert preprocessing(params) == {"crop": None}
+    full = {**PARAMS, "train": {"petfinder": "full"}}
+    assert trained_on(full)[1]["photos"] == "whole photos" and preprocessing(full) == {"crop": None}

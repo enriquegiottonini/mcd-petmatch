@@ -1,0 +1,97 @@
+{
+  "n_photos": 294,
+  "n_dogs": 60,
+  "conditions": {
+    "clean": {
+      "end_to_end": {
+        "recall@1": 0.9456,
+        "recall@5": 0.9762,
+        "mAP": 0.8492
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.949,
+        "recall@5": 0.9762,
+        "mAP": 0.8516
+      },
+      "head_found_rate": 1.0
+    },
+    "low_light": {
+      "end_to_end": {
+        "recall@1": 0.9116,
+        "recall@5": 0.9592,
+        "mAP": 0.8292
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.915,
+        "recall@5": 0.966,
+        "mAP": 0.8283
+      },
+      "head_found_rate": 1.0
+    },
+    "bright": {
+      "end_to_end": {
+        "recall@1": 0.9456,
+        "recall@5": 0.9728,
+        "mAP": 0.8403
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.9456,
+        "recall@5": 0.9728,
+        "mAP": 0.8427
+      },
+      "head_found_rate": 1.0
+    },
+    "noise": {
+      "end_to_end": {
+        "recall@1": 0.9082,
+        "recall@5": 0.9558,
+        "mAP": 0.8111
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.9014,
+        "recall@5": 0.949,
+        "mAP": 0.8119
+      },
+      "head_found_rate": 0.9966
+    },
+    "blur": {
+      "end_to_end": {
+        "recall@1": 0.9048,
+        "recall@5": 0.9558,
+        "mAP": 0.8117
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.9014,
+        "recall@5": 0.9524,
+        "mAP": 0.8073
+      },
+      "head_found_rate": 0.9966
+    },
+    "rotate": {
+      "end_to_end": {
+        "recall@1": 0.9354,
+        "recall@5": 0.9728,
+        "mAP": 0.8442
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.9354,
+        "recall@5": 0.9694,
+        "mAP": 0.8399
+      },
+      "head_found_rate": 1.0
+    },
+    "jpeg": {
+      "end_to_end": {
+        "recall@1": 0.9014,
+        "recall@5": 0.9388,
+        "mAP": 0.8021
+      },
+      "perturbed_after_crop": {
+        "recall@1": 0.8844,
+        "recall@5": 0.9354,
+        "mAP": 0.8056
+      },
+      "head_found_rate": 0.9932
+    }
+  }
+}

@@ -20,6 +20,13 @@ ARG BASE_MODEL=facebook/dinov2-small
 RUN python -c "import sys; from transformers import AutoImageProcessor, AutoModel; \
 AutoImageProcessor.from_pretrained(sys.argv[1]); AutoModel.from_pretrained(sys.argv[1])" "$BASE_MODEL"
 
+# ... and the head detector the app uses to crop every uploaded photo (the model was trained on
+# head crops). Keep CROP_MODEL equal to crop.model in params.yaml (tests/test_release.py checks).
+ARG CROP_MODEL=IDEA-Research/grounding-dino-tiny
+RUN python -c "import sys; from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor; \
+AutoProcessor.from_pretrained(sys.argv[1]); \
+AutoModelForZeroShotObjectDetection.from_pretrained(sys.argv[1])" "$CROP_MODEL"
+
 COPY params.yaml dvc.yaml ./
 
 # The released model (see `make release`): the image serves it with no mounts and no training.

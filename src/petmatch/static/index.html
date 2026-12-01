@@ -66,6 +66,13 @@
   .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; }
   .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
   .sub { color: var(--muted); font-size: .8rem; }
+  .seen { display: flex; gap: 14px; margin-top: 14px; padding: 12px; background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .seen figure { margin: 0; text-align: center; width: 110px; }
+  .seen img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; display: block; }
+  .seen figcaption { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .seen figcaption.warn { color: var(--bad); }
+  .seen p { flex: 1 1 200px; margin: 0; font-size: .85rem; color: var(--muted); }
   h2 { font-size: 1rem; margin: 22px 0 0; color: var(--muted); font-weight: 600; }
   .note { color: var(--muted); font-size: .85rem; margin-top: 16px; }
   .err { color: var(--bad); }
@@ -160,7 +167,18 @@
       return el('div', { className: `match ${m.is_target ? 'target' : ''} ${extraClass}` }, ph, meta);
     };
 
-    const nodes = [verdict, el('div', { className: 'grid' }, ...d.matches.map((m) => card(m)))];
+    const nodes = [verdict];
+    if (d.crops) {   // what the model actually looked at, after the head was cropped out
+      const fig = (label, c) => el('figure', {},
+        el('img', { src: c.image, alt: `${label} photo cropped to the dog's head` }),
+        el('figcaption', { className: c.head_found ? '' : 'warn' },
+           c.head_found ? `${label}: head found` : `${label}: no head found, whole photo used`));
+      nodes.push(el('div', { className: 'seen' }, fig('Source', d.crops.source),
+        fig('Target', d.crops.target),
+        el('p', {}, 'Each photo is cropped to the dog\'s head before it is compared. ' +
+                     'These are the crops the model saw.')));
+    }
+    nodes.push(el('div', { className: 'grid' }, ...d.matches.map((m) => card(m))));
     if (!d.found) {   // show where the target landed even though it missed the top-k
       nodes.push(el('h2', {}, 'Where your target ranked'));
       nodes.push(el('div', { className: 'grid' },
@@ -172,7 +190,7 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     go.disabled = true;
-    result.replaceChildren(el('p', {}, 'Searching…'));
+    result.replaceChildren(el('p', {}, 'Searching… finding the head in each photo can take a few seconds.'));
     try {
       const res = await fetch('/compare', { method: 'POST', body: new FormData(form) });
       const body = await res.json();

@@ -4,6 +4,8 @@
 
 Endpoints: / (web app: upload a source and a target photo), /compare, /health, /search,
 /gallery, /feedback, /metrics (Prometheus).
+Every uploaded photo is cropped to the dog's head first (the preprocessing the model was trained
+with) unless the app was built without a cropper (CROP=0).
 Every search is appended to <log_dir>/queries.jsonl and every outcome report to
 <log_dir>/feedback.jsonl; `python -m petmatch.drift` reads both to watch for drift.
 """
@@ -34,6 +36,7 @@ from prometheus_client import (
 )
 from pydantic import BaseModel
 
+from petmatch.cropper import Cropper, to_data_url
 from petmatch.embed import Embedder
 from petmatch.index import GalleryIndex
 
@@ -56,10 +59,12 @@ def create_app(
     index: GalleryIndex,
     log_dir: Path | None = None,
     images_dir: Path | None = None,
+    cropper: Cropper | None = None,
 ) -> FastAPI:
     app = FastAPI(title="petmatch", version="0.1.0")
     stats = {"searches": 0, "last_top1_score": None}
     lock = threading.Lock()
+    infer_lock = threading.Lock()  # one detector/embedder call at a time (CPU models, shared)
 
     # One registry per app, so creating several apps (tests) never double-registers metrics.
     registry = CollectorRegistry()
@@ -81,6 +86,26 @@ def create_app(
     Gauge("petmatch_gallery_photos", "Photos in the gallery", registry=registry).set_function(
         lambda: len(index)
     )
+    no_head = Counter(
+        "petmatch_head_not_found_total",
+        "Uploaded photos where no dog head was detected (the whole photo was used)",
+        registry=registry,
+    )
+
+    def prepare(upload: UploadFile) -> tuple[Image.Image, dict | None]:
+        """Read an upload and crop it to the dog's head (if a cropper is configured)."""
+        img = _read_image(upload)
+        if cropper is None:
+            return img, None
+        with infer_lock:
+            cropped, info = cropper.crop(img)
+        if not info["found"]:
+            no_head.inc()
+        return cropped, info
+
+    def embed(images: list[Image.Image]):
+        with infer_lock:
+            return embedder.embed(images)
 
     images_root = images_dir.resolve() if images_dir and images_dir.is_dir() else None
     if images_root:
@@ -131,8 +156,8 @@ def create_app(
         if not 1 <= k <= 50:
             raise HTTPException(status_code=422, detail="k must be between 1 and 50")
         t0 = time.perf_counter()
-        emb = embedder.embed([_read_image(file)])[0]
-        matches = with_images(index.search(emb, k))
+        img, info = prepare(file)
+        matches = with_images(index.search(embed([img])[0], k))
         elapsed = time.perf_counter() - t0
 
         query_id = uuid.uuid4().hex
@@ -150,7 +175,11 @@ def create_app(
                 "latency_ms": round(elapsed * 1000, 1),
             },
         )
-        return {"query_id": query_id, "matches": matches, "latency_ms": round(elapsed * 1000, 1)}
+        body = {"query_id": query_id, "matches": matches,
+                "latency_ms": round(elapsed * 1000, 1)}
+        if info is not None:
+            body["head_found"] = info["found"]
+        return body
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def home():
@@ -170,10 +199,18 @@ def create_app(
         if not 1 <= k <= 50:
             raise HTTPException(status_code=422, detail="k must be between 1 and 50")
         t0 = time.perf_counter()
-        src_emb, tgt_emb = embedder.embed([_read_image(source), _read_image(target)])
+        (src_img, src_info), (tgt_img, tgt_info) = prepare(source), prepare(target)
+        src_emb, tgt_emb = embed([src_img, tgt_img])
         result = index.rank_with_target(src_emb, tgt_emb, k)
         result["matches"] = with_images(result["matches"])
-        return {**result, "k": k, "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        body = {**result, "k": k, "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        if cropper is not None:  # show what the model actually looked at
+            seen = (("source", src_img, src_info), ("target", tgt_img, tgt_info))
+            body["crops"] = {
+                name: {"head_found": info["found"], "image": to_data_url(img)}
+                for name, img, info in seen
+            }
+        return body
 
     @app.post("/feedback")
     def feedback(body: Feedback):
@@ -182,8 +219,8 @@ def create_app(
 
     @app.post("/gallery")
     def add_to_gallery(file: Annotated[UploadFile, File()], dog_id: Annotated[str, Form()]):
-        emb = embedder.embed([_read_image(file)])
-        index.add(emb, [dog_id], [file.filename or ""])
+        img, _ = prepare(file)
+        index.add(embed([img]), [dog_id], [file.filename or ""])
         return {"gallery_photos": len(index)}
 
     return app
@@ -202,4 +239,9 @@ def build_app() -> FastAPI:
     # embedder.name includes the checkpoint digest, so a stale gallery is refused
     index = GalleryIndex.load(gallery, expected_model=embedder.name)
     images = Path(os.environ.get("GALLERY_IMAGES_DIR", ROOT / "models" / "gallery_images"))
-    return create_app(embedder, index, Path(os.environ.get("LOG_DIR", "logs")), images)
+    cropper = None
+    if os.environ.get("CROP", "1") != "0":  # CROP=0: serve without the head detector
+        from petmatch.cropper import build_head_cropper
+
+        cropper = build_head_cropper(load_params())
+    return create_app(embedder, index, Path(os.environ.get("LOG_DIR", "logs")), images, cropper)

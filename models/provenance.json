@@ -1,12 +1,13 @@
 {
-  "model_id": "facebook/dinov2-small@fbfc59a3",
+  "model_id": "facebook/dinov2-small@248ab312",
   "released": "2026-12-01",
-  "code_commit": "ac3692b90255870571892478e015d4f79ebd98d2 (uncommitted changes)",
+  "code_commit": "c2a557fde1b2e33aae952243d51ec67409ec7afe (uncommitted changes)",
   "base_model": {
     "name": "facebook/dinov2-small",
     "license": "Apache-2.0"
   },
   "fine_tuning": {
+    "petfinder": "head",
     "unfrozen_blocks": 2,
     "emb_dim": null,
     "epochs": 6,
@@ -21,11 +22,29 @@
     "p_perturb": 0.6,
     "seed": 42
   },
-  "trained_on": {
-    "dataset": "DogFaceNet (Mougeot et al.), identity-disjoint split",
-    "license": "CC-BY-4.0",
-    "source": "https://zenodo.org/records/12578449",
-    "note": "PetFinder (Kaggle) was used only for evaluation, never for training."
+  "trained_on": [
+    {
+      "dataset": "DogFaceNet (Mougeot et al.), identity-disjoint split",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/12578449"
+    },
+    {
+      "dataset": "PetFinder.my Adoption Prediction (Kaggle), single-dog listings, identity-disjoint train / validation / test split",
+      "license": "Kaggle competition data, used under its rules (checked by the author)",
+      "source": "https://www.kaggle.com/competitions/petfinder-adoption-prediction",
+      "photos": "cropped to the dog's head",
+      "note": "The 1,000 test dogs were never used for training or model selection."
+    }
+  ],
+  "preprocessing": {
+    "crop": {
+      "detector": "IDEA-Research/grounding-dino-tiny",
+      "detector_license": "Apache-2.0",
+      "prompt": "a dog head.",
+      "margin": 0.15,
+      "threshold": 0.3,
+      "if_nothing_found": "the whole photo is used"
+    }
   },
   "gallery": {
     "photos": 1329,
@@ -34,16 +53,22 @@
   },
   "clean_metrics": {
     "dogfacenet_val": {
-      "recall@1": 0.9813,
+      "recall@1": 0.9739,
       "recall@5": 0.9919,
-      "recall@10": 0.995,
-      "mAP": 0.9058
+      "recall@10": 0.9956,
+      "mAP": 0.9074
     },
     "petfinder": {
-      "recall@1": 0.7822,
-      "recall@5": 0.8821,
-      "recall@10": 0.907,
-      "mAP": 0.5928
+      "recall@1": 0.8329,
+      "recall@5": 0.9171,
+      "recall@10": 0.9409,
+      "mAP": 0.6708
+    },
+    "petfinder_head": {
+      "recall@1": 0.8327,
+      "recall@5": 0.9162,
+      "recall@10": 0.942,
+      "mAP": 0.6802
     }
   },
   "gallery_images": {
