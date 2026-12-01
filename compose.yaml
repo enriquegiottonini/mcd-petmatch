@@ -3,7 +3,8 @@ services:
     image: ghcr.io/mlflow/mlflow:v2.14.1
     command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:///mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
     ports:
-      - "5000:5000"
+      # host port 5001: macOS reserves 5000 for AirPlay Receiver
+      - "5001:5000"
     volumes:
       - mlflow-data:/mlflow
 
