@@ -5,6 +5,8 @@
 petmatch compara la foto de un perro con cientos de fotos y te muestra si encuentra parecidos.
 Con fotos de perros de adopción, encuentra al perro correcto en 83 de cada 100 veces.
 
+[Artículo de Medium](https://medium.com/@enriquegiottonini_92351/c%C3%B3mo-ayudar-a-las-personas-a-encontrar-a-sus-perros-perdidos-f2f0a6726718)
+
 ## Contenido
 
 1. [Problemática](#1-problemática)
