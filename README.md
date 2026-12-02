@@ -15,7 +15,7 @@ Con fotos de perros de adopción, encuentra al perro correcto en 83 de cada 100 
 6. [Demo](#6-demo)
 7. [Estructura del proyecto](#7-estructura-del-proyecto)
 8. [API](#8-api)
-9. [Limitaciones y uso responsable](#9-limitaciones-y-uso-responsable)
+9. [Limitaciones](#9-limitaciones)
 10. [Licencias y atribución](#10-licencias-y-atribución)
 11. [Referencias](#11-referencias)
 
