@@ -299,8 +299,7 @@ En CPU, cada búsqueda tarda aprox. 3 s y cada comparación de dos fotos aprox. 
 Si falta el zip de PetFinder, `make pipeline` se detiene y te dice dónde descargarlo (Kaggle).
 `make test` corre las pruebas: no necesita GPU ni descargar modelos.
 
-Para ver los entrenamientos en MLflow, usa el puerto 5001.
-En macOS, el puerto 5000 lo ocupa AirPlay.
+Para ver los entrenamientos en MLflow:
 
 ```bash
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001
