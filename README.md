@@ -244,7 +244,6 @@ latencia media de búsqueda en el contenedor (2.80 s).*
 
 ## 4. Reproducibilidad
 
-Hay tres caminos, del más rápido al más completo.
 
 **Necesitas:** [Docker](https://www.docker.com/) para el camino A.
 Para los caminos B y C necesitas además [uv](https://docs.astral.sh/uv/), `make` y unos 7 GB libres.
@@ -297,7 +296,7 @@ En CPU, cada búsqueda tarda aprox. 3 s y cada comparación de dos fotos aprox. 
    make serve
    ```
 
-Si falta el zip de PetFinder, `make pipeline` se detiene y te dice dónde descargarlo.
+Si falta el zip de PetFinder, `make pipeline` se detiene y te dice dónde descargarlo (Kaggle).
 `make test` corre las pruebas: no necesita GPU ni descargar modelos.
 
 Para ver los entrenamientos en MLflow, usa el puerto 5001.
@@ -324,7 +323,6 @@ Notas sobre Yuca:
 
 - Los nodos de cálculo no tienen internet, así que el paso 1 también sube los pesos del detector.
 - Si una foto tarda más de 10 minutos, la tarea se detiene sola. Al volver a mandarla, sigue donde se quedó.
-- Algunos nodos de Yuca se colgaban en la primera foto. Puedes excluirlos con `--exclude`.
 
 ## 5. Resultados
 
@@ -490,12 +488,8 @@ La documentación interactiva está en `/docs` (figura 11).
 
 *Figura 11. Documentación interactiva de la API en `/docs`, generada por FastAPI.*
 
-## 9. Limitaciones y uso responsable
+## 9. Limitaciones
 
-- **Una coincidencia no es una prueba.** La app sugiere perros parecidos. Una persona debe confirmar.
-- **Es lenta en CPU.** Recortar la cabeza tarda unos segundos por foto. Con GPU tarda 0.8 s en el Mac y unos 0.2 s en Yuca.
-- **El benchmark puede ser optimista.** En PetFinder, las fotos de un perro suelen tener el mismo fondo.
-  En una búsqueda real, la foto del perro perdido tendrá otro fondo.
 - **Los datos no son de México.** PetFinder viene de Malasia y DogFaceNet de internet. Falta probar con
   fotos de perros de la calle de Hermosillo.
 - **Privacidad.** La app no guarda las fotos que subes. El repo no incluye fotos de PetFinder.
@@ -505,17 +499,14 @@ La documentación interactiva está en `/docs` (figura 11).
 
 | Elemento | Licencia o condición |
 |---|---|
-| DogFaceNet [1], [2] (fotos de la galería y de ejemplo en `models/`) | CC-BY 4.0. Requiere citar a sus autores. |
+| DogFaceNet [1], [2] (fotos de la galería y de ejemplo en `models/`) | CC-BY 4.0. |
 | PetFinder [3] | Reglas de la competencia de Kaggle. Se usó para entrenar y evaluar; sus fotos no se publican. |
 | DINOv2 [5] | Apache-2.0 |
 | Grounding DINO [4] | Apache-2.0 |
-| Código de este proyecto | Del autor del repositorio |
 
 `models/provenance.json` registra qué datos y modelos produjeron el modelo publicado.
 
 ## 11. Referencias
-
-Este documento sigue la guía de lenguaje claro de IEEE ProComm [9].
 
 [1] G. Mougeot, D. Li, and S. Jia, "A deep learning approach for dog face verification and
 recognition," in *PRICAI 2019: Trends in Artificial Intelligence* (Lecture Notes in Computer Science,
@@ -536,10 +527,3 @@ Springer, 2024, pp. 38–55, doi: 10.1007/978-3-031-72970-6_3.
 [6] J. Deng, J. Guo, N. Xue, and S. Zafeiriou, "ArcFace: Additive angular margin loss for deep face
 recognition," in *Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)*, 2019, pp. 4685–4694,
 doi: 10.1109/CVPR.2019.00482.
-
-[7] Iterative, "DVC: Data Version Control." [En línea]. Disponible: <https://dvc.org>
-
-[8] MLflow Project, "MLflow." [En línea]. Disponible: <https://mlflow.org>
-
-[9] IEEE Professional Communication Society, "Plain language." [En línea]. Disponible:
-<https://procomm.ieee.org/communication-resources-for-engineers/other-topics/plain-language/>
