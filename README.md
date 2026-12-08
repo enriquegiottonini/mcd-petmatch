@@ -1,11 +1,22 @@
 # petmatch: encuentra a tu perro perdido por su foto
 
 [![CI](https://github.com/enriquegiottonini/mcd-petmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/enriquegiottonini/mcd-petmatch/actions/workflows/ci.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 petmatch compara la foto de un perro con cientos de fotos y te muestra si encuentra parecidos.
 Con fotos de perros de adopción, encuentra al perro correcto en 83 de cada 100 veces.
 
 [Artículo de Medium](https://medium.com/@enriquegiottonini_92351/c%C3%B3mo-ayudar-a-las-personas-a-encontrar-a-sus-perros-perdidos-f2f0a6726718)
+
+![La app encontró al perro correcto en el primer lugar entre 280 candidatos](docs/img/02-app-encontrado.jpg)
+
+**Stack:** PyTorch · DINOv2 + ArcFace · Grounding DINO · DVC · MLflow · FastAPI · Docker · Prometheus · GitHub Actions
+
+> **In English:** petmatch helps find a lost dog from a photo. It fine-tunes DINOv2 with an ArcFace loss
+> on two public dog datasets (DogFaceNet and PetFinder) and crops the dog's head with Grounding DINO
+> before comparing. On dogs it never saw during training, it ranks the right dog first in 83 of 100
+> searches. The whole pipeline is reproducible (DVC, MLflow, Docker, CI), and the app runs offline with
+> `docker compose up --build api` → <http://localhost:8000>.
 
 ## Contenido
 
@@ -500,6 +511,7 @@ La documentación interactiva está en `/docs` (figura 11).
 
 | Elemento | Licencia o condición |
 |---|---|
+| Código de este repositorio | GPL-3.0 ([LICENSE](LICENSE)) |
 | DogFaceNet [1], [2] (fotos de la galería y de ejemplo en `models/`) | CC-BY 4.0. |
 | PetFinder [3] | Reglas de la competencia de Kaggle. Se usó para entrenar y evaluar; sus fotos no se publican. |
 | DINOv2 [5] | Apache-2.0 |
